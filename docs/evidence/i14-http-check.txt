@@ -1,0 +1,42 @@
+
+=============== 1. 收银员整单退款 → 待审核 → 店长通过 ===============
+PASS  现金结算：订单 3、桌台 4、支付记录 1 条 — order=3 table=4 paid=1
+PASS  收银员整单退款（比例 100%）进入待审核，金额 = pay_amount — status=0 amount=60
+PASS  待审核期间订单仍 3、明细未退、库存未动 — order=3 item=2 stock=9
+PASS  店长待审核列表包含该退款单 — count=1
+PASS  Σ refund_item.amount = refund_record.amount（待审核） — itemSum=60
+PASS  退款不改支付记录（status=1 仍 1 条、金额不变） — paid=1 amount=60
+PASS  店长审核通过：退款单 1、订单 5、库存回补 4 — audit=1 order=5 stock=13
+PASS  审核后全部有效明细置 3 — item=3
+PASS  重复审核 4004「退款单当前为「已通过」」 — http=400 code=4004 msg=退款单当前为「已通过」，不允许审核
+PASS  已退款订单不可再结算（4004 带「已退款」） — code=4004 msg=订单当前为「已退款」，不允许结算
+
+=============== 2. 收银员小额单品直通 + 店长退剩余（末次兜底）===============
+PASS  收银员单品退款 15 元 / 14.3% 直接通过，订单仍 3 — audit=1 amount=15 order=3
+PASS  店长退剩余：末次兜底 = pay − 已退，订单 3→5 — amount=90 order=5
+PASS  商品退款合计 = pay_amount（逐笔可对账） — refundSum=105 pay=105
+PASS  Σ refund_item.amount = Σ refund_record.amount — itemSum=105
+
+=============== 3. 整单取消 0→4 与桌台回退 ===============
+PASS  取消后订单 4、明细 3、库存回补 2、桌台 2→1 — order=4 item=3 stock=13 table=1
+PASS  非 0 状态取消 4004「订单当前为「已取消」」 — code=4004 msg=订单当前为「已取消」，不允许取消
+
+=============== 4. 权限与门店口径 ===============
+PASS  无令牌 401 — http=401
+PASS  收银员看待审核列表 403 — http=403
+PASS  收银员审核 403 — http=403
+PASS  总部发起退款 403 — http=403
+PASS  总部 + storeId 先 4001 — http=400 code=4001
+PASS  storeId 参数 4001 — code=4001
+PASS  X-Store-Id 头 4001 — code=4001
+PASS  不存在订单 404 — http=404
+
+=============== 5. 交班：开班唯一、汇总核对、打印 ===============
+PASS  开班：status=0、shiftNo 以 SF 开头 — status=0 no=SF17964032189370655
+PASS  同一收银员重复开班 4004「当前已有进行中的班次」 — code=4004
+PASS  交班：status=1、end_time 非空、核对 matched=true — status=1 end=2026-12-05T00:53:39 matched=true
+PASS  交班汇总与支付记录逐项一致（落库=实时=SQL） — cash=210/210 online=0/0 refund=165/165 orders=3
+PASS  无进行中班次交班 4004 — code=4004
+PASS  打印交班报表写日志（action=打印交班报表） — http=200
+PASS  交班接口带 storeId 4001 — code=4001
+PASS  总部开班 403 — http=403

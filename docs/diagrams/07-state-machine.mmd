@@ -1,0 +1,45 @@
+%% 图名：07 订单状态机（整单 OrderStatus 六态）
+%% 事实来源：
+%%   docs/README.md 7.14.1 三套枚举与标签（L684-694）—— 标签与 sql/schema.sql 列注释逐字一致
+%%   sql/schema.sql biz_order.status 0待接单 1制作中 2已出餐 3已结账 4已取消 5已退款（L167）
+%%   sql/schema.sql biz_order.accepted_at / ready_at / settled_at（L174-176）；无 cancelled_at 与 refunded_at
+%%   docs/README.md 7.16.1 与 7.16.2（L821-841）—— 0→1 与 1→2 的条件更新、4004 与 afterCommit 推送
+%%   common/OrderStatus.java（isFinal 只含 SETTLED / CANCELLED / REFUNDED）、OrderItemStatus.java、OrderSource.java
+%% 生成日期：2026-12-04
+%% 实现状态：实线 = 已实现（I-09 / I-12 / I-14：3→5 与 0→4）；虚线 = 待实现（1/2→4 取消本轮未做，只做收银端 0→4）
+%% 注意：整单「已出餐」（OrderStatus 2）与明细「已出餐」（OrderItemStatus 2）只是文字相同，不能共用一个枚举
+stateDiagram-v2
+  S0: 0 待接单 PENDING
+  S1: 1 制作中 COOKING
+  S2: 2 已出餐 READY
+  S3: 3 已结账 SETTLED
+  S4: 4 已取消 CANCELLED
+  S5: 5 已退款 REFUNDED
+
+  [*] --> S0: 顾客提交订单 POST /api/customer/order 写 status=0 source=1 已实现 I-06
+  S0 --> S1: 接单 条件更新 status=0 写 accepted_at 已实现 I-09 触发者 kds:view 最小角色 MANAGER
+  S1 --> S2: 出餐 条件更新 status=1 写 ready_at 已实现 I-09 触发者 kds:view 最小角色 MANAGER
+  S2 --> S3: 结算 条件更新 status=2 写 settled_at 并落 payment_record 已实现 I-12 现金即时或模拟支付成功 触发者 order:settle 最小角色 CASHIER
+  S0 --> S4: 取消 条件更新 status=0 已实现 I-14 触发者 refund:apply 最小角色 CASHIER
+  S1 --> S4: 取消 本轮未做（只做收银端 0→4）
+  S2 --> S4: 取消 本轮未做（只做收银端 0→4）
+  S3 --> S5: 退款 条件更新 status=3 已实现 I-14 整单或最后一条单品退完 3→5 走 refund_record audit_status 0/1/2 触发者 refund:apply 或 refund:audit
+  S4 --> [*]
+  S5 --> [*]
+  S3 --> [*]
+
+  note right of S0
+    任何一步条件更新影响 0 行即 4004
+    message 固定句式 订单当前为「标签」不允许动作
+    data 为 null 前端不解析 message 只整表刷新
+  end note
+
+  note right of S2
+    已出餐 readyAt 加 5 分钟 前端移入历史区 K-06
+    列表口径 已出餐只保留今日创建或今日出餐
+  end note
+
+  note left of S3
+    已结账有 settled_at；已取消 / 已退款在库里没有时间列
+    取消与退款只保留终态标签 不臆造时间
+  end note

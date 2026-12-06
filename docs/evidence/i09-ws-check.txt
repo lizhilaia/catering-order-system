@@ -1,0 +1,38 @@
+
+店长 manager01 userId=2 storeId=1
+
+（--reset-seed：已清理上一轮 I09* 桌台的订单并把桌台恢复为空闲，仅限本脚本自己的实测数据）
+
+=============== 1. HTTP 契约检查 ===============
+
+--- 1.1 鉴权与权限 ---
+无令牌: HTTP 401 code=401
+收银员: HTTP 403 code=403
+店长:   HTTP 200
+
+--- 1.2 带 storeId 参数一律 4001（门店只从令牌取）---
+列表带 storeId: HTTP 400 code=4001 message=门店由登录令牌决定，不接受 storeId 参数
+接单带 storeId: HTTP 400 code=4001 message=门店由登录令牌决定，不接受 storeId 参数
+出餐带 storeId: HTTP 400 code=4001 message=门店由登录令牌决定，不接受 storeId 参数
+
+--- 1.3 20 单准备（真实下单，覆盖 0/1/2 三态）---
+桌台：I09-01(id=27) I09-02(id=28) I09-03(id=29) I09-04(id=30) I09-05(id=31) I09-06(id=32) I09-07(id=33) I09-08(id=34) I09-09(id=35) I09-10(id=36) I09-11(id=37) I09-12(id=38) I09-13(id=39) I09-14(id=40) I09-15(id=41) I09-16(id=42) I09-17(id=43) I09-18(id=44) I09-19(id=45) I09-20(id=46)
+下单用菜品 扬州炒饭(id=1) 规格 大份(id=7) 当前库存 28
+已下单 20 张：S001202612040155 … S001202612040174
+
+--- 1.4 待接单直接出餐必须 4004 ---
+待接单直接出餐: HTTP 400 code=4004 message=订单当前为「待接单」，不允许出餐
+
+--- 1.5 状态推进（真实 accept / ready）---
+状态分布：待接单 6 / 制作中 7 / 已出餐 7
+
+--- 1.6 ORDER_STATUS 推送（验收 2 的「收银端同步」只用推送与后台列表体现）---
+WS 收到 ORDER_STATUS 21 条，样本={"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612040174","timestamp":1796369455540,"orderNo":"S001202612040174","oldStatus":1,"oldStatusLabel":"制作中","newStatus":2,"newStatusLabel":"已出餐"}
+
+--- 1.7 顾客端查询与后台订单列表同步 ---
+顾客端查询 S001202612040174: status=2 label=已出餐 readyAt=2026-12-04T15:30:55
+后台列表 status=2: total=7，找到目标单=true，标签=已出餐
+
+--- 1.8 KDS 列表口径与排序 ---
+KDS 列表共 42 张，其中 I09-* 20 张
+首行: {"id":194,"orderNo":"S001202612040174","tableNo":"I09-20","status":2,"statusLabel":"已出餐","createdAt":"2026-12-04T15:30:55","acceptedAt":"2026-12-04T15:30:55","readyAt":"2026-12-04T15:30:55","remark":"","items":[{"dishNam

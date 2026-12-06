@@ -1,0 +1,54 @@
+# 构建产物
+HELP.md
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+
+### Maven ###
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+### Node / 前端 ###
+node_modules/
+frontend-admin/dist/
+frontend-customer/dist/
+frontend-customer/unpackage/
+*.local
+
+### 开发临时文件 ###
+logs/
+_verify/
+*.log
+
+### 菜品图片上传产物（I-04，运行时生成，不入库） ###
+backend/uploads/
+
+### VS Code ###
+.vscode/
+### 真实环境变量（只提交 .env.example）###
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+
+### 其它构建/缓存 ###
+frontend-admin/.vite/
+frontend-customer/.hbuilderx/
+*.tsbuildinfo
+
+### OS ###
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+### 证据体积保护：单文件 >90MB 由 GitHub 拒收，这里显式排除打包产物 ###
+*.zip
+*.7z
+
+### 例外：示例配置必须入库（放在最后，才能覆盖上面的 .env.* 规则）###
+!**/.env.example

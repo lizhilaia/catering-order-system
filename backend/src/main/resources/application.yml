@@ -1,0 +1,117 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: catering-backend
+  servlet:
+    multipart:
+      # 业务上限 2MB，容器再留一点余量用于 multipart 头；真正的 2MB 判定在 ImageUploadService 内按文件字节数做
+      max-file-size: 3MB
+      max-request-size: 4MB
+  mvc:
+    # 无人认领的路径抛 NoHandlerFoundException，交由 GlobalExceptionHandler 输出统一结构
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      # 后端不托管静态资源，关闭默认静态资源映射，避免 404 被静态资源处理器吞掉
+      add-mappings: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:catering_order_dev}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    # 无默认值：未设置 DB_PASSWORD 时启动失败，避免把开发默认口令带进仓库/生产。
+    # 本地开发见 backend/.env.example（先设成你本机 MySQL 的口令）。
+    password: ${DB_PASSWORD}
+
+  # 菜品缓存。Redis 只是加速层：连不上或超时一律降级直查数据库，不影响接口可用性。
+  # 超时按要求收短（连接 1s / 读 500ms），避免 Redis 故障时拖慢请求。
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:0}
+      password: ${REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 1000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+logging:
+  level:
+    com.catering: info
+    root: warn
+
+# 令牌配置：密钥必须用环境变量覆盖后再上生产环境
+jwt:
+  # 无默认值：未设置 JWT_SECRET 时启动失败。
+  # 该值一旦公开，任何人都能离线签发合法令牌冒充任意角色（含总部管理员），
+  # 必须由环境变量注入，且同一环境内保持固定（每次重启换值会让已发令牌全部失效）。
+  secret: ${JWT_SECRET}
+  # 12 小时：覆盖一个收银班次，避免交班前掉线重登
+  expire-seconds: 43200
+  header: Authorization
+  prefix: "Bearer "
+
+# 桌台二维码签名密钥：必须由环境变量注入，无默认值，未配置时启动失败。
+# 生成：openssl rand -base64 32
+qr:
+  sign-secret: ${QR_SIGN_SECRET}
+
+# 访客令牌（I-05）：顾客扫码进店不登录，以二维码签名换 30 分钟 scope=guest 令牌。
+# 与员工令牌共用签名密钥，靠 scope 声明区分；有效期短是因为令牌只绑桌台、不绑人。
+guest-token:
+  expire-seconds: 1800
+
+# 浏览器来源白名单：HTTP CORS（WebConfig）与 WebSocket 握手（WebSocketConfig）同读这一份。
+# 写成**单行逗号分隔的标量**（不是 YAML 列表）：YAML 列表会生成 [0]/[1] 索引属性，
+# 环境变量只能覆盖同名的标量 name，覆盖不掉索引项——写成列表时 CORS_ALLOWED_ORIGIN_PATTERNS 会失效。
+# 局域网演示（后厨端与收银端同网，任务书 2.3）用环境变量覆盖，不改源码：
+#   CORS_ALLOWED_ORIGIN_PATTERNS=http://localhost:*,http://192.168.1.10:*
+# 生产不要放开成 *：带 allowCredentials(true) 的通配来源等于对任意站点开门。
+cors:
+  allowed-origin-patterns: http://localhost:*,http://127.0.0.1:*
+
+# 图片上传根目录。落盘路径由服务端按 storeId/yyyymm 拼装，前端文件名不参与。
+# 对外只返回 /uploads/** 相对 URL，由 WebConfig 的只读静态映射提供访问。
+upload:
+  dir: ${UPLOAD_DIR:uploads}
+
+# I-08 推送通道（WebSocket /ws/push）。默认值即任务书 6.4 口径，契约测试里有一条用例锁住它们。
+# idle-timeout-seconds 默认 60 = 客户端 30s 心跳的连续两次无响应；实际判死阈值与「两次心跳」取大者。
+# 服务端最长断开延迟 = idle-timeout + sweep-interval = 70s，I-09 的客户端不要假设 60s 整点断开。
+push:
+  auth-timeout-seconds: 5
+  heartbeat-seconds: 30
+  idle-timeout-seconds: 60
+  sweep-interval-ms: 10000
+  queue-capacity: 1000
+  # 单条文本消息上限，单位是 UTF-8 字节（PushWebSocketHandler 按 getBytes(UTF_8).length 判定）。
+  max-text-bytes: 65536
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+  group-configs:
+    - group: admin
+      paths-to-match: /api/**
+      packages-to-scan: com.catering.controller

@@ -1,0 +1,33 @@
+%% 图名：05 结算流程（I-16 现状版：现金/模拟支付 → 订单 3、桌台 4 → 小票/报表；含退款、取消、交班分支）
+%% 事实来源：
+%%   docs/README.md 7.20（开单/改单/结算/优惠/模拟支付）、7.21（小票）、7.22（退款/取消/交班）、7.23（报表）
+%%   backend/.../service/PosOrderService.java（checkout / settle / mock-success / markTable）
+%%   backend/.../service/PosRefundService.java、PosShiftService.java、ReportService.java
+%%   sql/schema.sql：biz_order（status 0~5、settled_at、pay_amount）、payment_record（status 0/1/2）、
+%%     refund_record / refund_item、shift_record
+%%   ../../docs/evidence/i12-pos-order.md、i13-receipt.md、i14-refund-shift.md、i15-report.md
+%% 生成日期：2026-12-05（I-16 重画）
+%% 实现状态：已实现（I-12 / I-13 / I-14 / I-15）；支付为模拟记账，不接真实通道
+flowchart TD
+  A["顾客扫码下单 status=0"] --> B["后厨接单 status=1"]
+  B --> C["后厨出餐 status=2"]
+  C --> D["收银发起结账<br/>条件更新 2→3 · 桌台 2→3<br/>前置：该桌未结账单全部已出餐"]
+  D --> E{"支付方式"}
+  E -- "现金 / 银行卡" --> F["即时成功<br/>payment_record status=1 · 写 paid_at"]
+  E -- "微信 / 支付宝" --> G["模拟支付单<br/>payment_record status=0 · MOCKPAY:payNo 文本"]
+  G --> H["轮询 GET /api/pos/pay/{payNo}<br/>或演示入口 mock-success"]
+  H --> F
+  F --> I["订单 3（settled_at）<br/>末单支付后桌台 3→4 待清台"]
+  I --> J["小票：window.print + operation_log<br/>自动打印/重打 · 用户取消与硬件失败不可检测"]
+  I --> K["报表：实时聚合<br/>毛额=Σpay_amount · 净额=毛额−已通过退款"]
+  I --> L{"后续动作"}
+  L -- "退款（P-08，I-14）" --> M["阈值判定：≤50 元 且 ≤30% 且同自然日<br/>收银员直通；否则待审核"]
+  M --> N["审核通过：refund_item 逐条 rows=1 才回补<br/>全部退完订单 3→5"]
+  L -- "整单取消（0→4，I-14）" --> O["明细置 3 + 库存回补 + ORDER_CANCEL<br/>桌台无未结账单时 2→1"]
+  L -- "交班（P-09，I-14）" --> P["开班唯一 · 窗口汇总 · 独立新事务核对<br/>matched=true 才视为核对通过"]
+  J --> Q["对账口径<br/>实收 = Σpayment(1) − Σrefund(1)"]
+  K --> Q
+
+  classDef done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef note fill:#f5f5f5,stroke:#9e9e9e,color:#424242
+  class A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q done

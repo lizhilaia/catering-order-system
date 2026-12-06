@@ -1,0 +1,32 @@
+0. 员工登录 HTTP 200
+1. A 店桌台 tableId=1 tableNo=A01 status=0
+   二维码内容 pages/menu?storeId=1&tableId=1&sig=cVbG1dI_MHvFYnmTzVHUrWPvew5yDMRzBNm7tWfkWIw
+2. A 店换令牌 HTTP 200 storeName=一号店（演示店） tableNo=A01 tableStatus=0
+   令牌片段 eyJhbGciOiJIUzM4NCJ9…  剩余有效期约 1800 秒
+3. 篡改 sig 一位 HTTP 400 body={"code":4001,"message":"二维码无效或已失效","data":null,"timestamp":1796301279510}
+   不存在的门店与桌台 HTTP 400 body={"code":4001,"message":"二维码无效或已失效","data":null,"timestamp":1796301279512}
+   缺 sig HTTP 400 body={"code":4001,"message":"二维码无效或已失效","data":null,"timestamp":1796301279513}
+3b. 桌台状态 3 时换令牌 HTTP 400 body={"code":4002,"message":"桌台不可用，请联系服务员","data":null,"timestamp":1796301279556}
+3b. 桌台状态 4 时换令牌 HTTP 400 body={"code":4002,"message":"桌台不可用，请联系服务员","data":null,"timestamp":1796301279588}
+3b. 桌台状态 0 时换令牌 HTTP 200（应 200）
+3c. 门店停用时换令牌 HTTP 400 body={"code":4002,"message":"门店暂停营业，请联系服务员","data":null,"timestamp":1796301279672}
+4. A 店分类 HTTP 200 条数=3 名称=热菜/凉菜/主食
+   A 店菜单 HTTP 200 条数=4 名称=扬州炒饭/凉拌黄瓜/宫保鸡丁/鱼香肉丝
+   列表 skus 字段值=null（应为 null，整店菜单不塞规格）
+5. B 店桌台 tableNo=B01 换令牌 HTTP 200 菜单条数=3 名称=黑椒牛柳/酸梅汤/蒜香排骨
+   B 店菜单中 A 店菜品数：0（应为 0）
+6. 无令牌访问 /api/customer/dish/list HTTP 401 body={"code":401,"message":"未登录或登录已过期","data":null,"timestamp":1796301279699}
+   员工令牌访问顾客端 HTTP 403 body={"code":403,"message":"顾客端接口仅接受访客令牌，请重新扫码","data":null,"timestamp":1796301279701}
+   访客令牌访问 /api/admin/dishes HTTP 403 body={"code":403,"message":"访客令牌仅可用于顾客端","data":null,"timestamp":1796301279702}
+   访客令牌访问 /api/pos/** HTTP 403
+   B 店访客令牌读分类 HTTP 200（跨店能力仅限令牌内门店）
+   顾客端带 storeId 参数 HTTP 400 body={"code":4001,"message":"顾客端接口不接受 storeId，门店由扫码令牌确定","data":null,"timestamp":1796301279709}
+7. A 店菜品详情 HTTP 200 名称=扬州炒饭 规格=小份¥15.0 / 大份¥18.0
+   详情字段清单：id,dishName,imageUrl,description,unit,minPrice,priceFrom,categoryId,categoryName,soldOut,skus
+   A 店令牌取 B 店 dishId=9 HTTP 400 body={"code":4001,"message":"菜品不存在","data":null,"timestamp":1796301279718}
+7b. 售罄前 dishId=1 规格库存：7:30 | 8:40
+   库存置 0 后 列表 soldOut=True 详情 soldOut=True 规格 soldOut=True,True
+   恢复库存后 列表 soldOut=False
+7c. 下架后 列表包含该菜：False 详情 HTTP 400 body={"code":4001,"message":"菜品不存在","data":null,"timestamp":1796301279869}
+   已恢复上架
+8. 已清理临时桌台 9,10 与临时门店 5

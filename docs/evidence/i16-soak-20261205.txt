@@ -1,0 +1,632 @@
+# I-16 连续运行采样
+# 开始: 2026-12-05 14:46:58
+# 计划: 每 10 分钟一次，共 48 次（8.0 小时）
+# PID: 28936（后端 Java 进程，jstat/jcmd 采样目标）   API: http://localhost:8080
+# 采样脚本: node PID 10724（2026-12-05 14:46:58 启动；每 10 分钟追加；8h 窗口至 22:46:58）
+# 采样进度: 以末尾「样本 N」为准（交付时未满 48 次不作通过结论）
+# 说明: 交付时未满 8 小时则不作"8 小时通过"结论；以已写样本为准
+===== 样本 1 @ 2026-12-05 14:46:58 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 90940K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 22 young (45056K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  62.07  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=7ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+===== 样本 2 @ 2026-12-05 14:56:59 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 92522K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 23 young (47104K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  65.52  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 3 @ 2026-12-05 15:06:59 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 95587K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 24 young (49152K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  68.97  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=7ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 4 @ 2026-12-05 15:16:59 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 97381K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 25 young (51200K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  72.41  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=7ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 5 @ 2026-12-05 15:27:00 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 99484K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 26 young (53248K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  75.86  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=0/1/2 P50=1ms
+[report] status=200 code=0 ms=7ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 6 @ 2026-12-05 15:37:00 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 101892K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 27 young (55296K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  79.31  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=1/2/2 P50=2ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 7 @ 2026-12-05 15:47:00 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 103620K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 28 young (57344K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  82.76  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=0/1/2 P50=1ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 8 @ 2026-12-05 15:57:01 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 106093K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 29 young (59392K), 2 survivors (4096K)
+ Metaspace       used 73600K, committed 74688K, reserved 1114112K
+  class space    used 9891K, committed 10368K, reserved 1048576K
+[jstat -gcutil]      -  82.74  86.21  89.65  98.47  95.06     23     0.077     0     0.000    14     0.028     0.105
+[health] status=200/200/200 ms=0/1/2 P50=1ms
+[report] status=200 code=0 ms=10ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 9 @ 2026-12-05 16:07:01 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 52926K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 3 young (6144K), 2 survivors (4096K)
+ Metaspace       used 73602K, committed 74752K, reserved 1114112K
+  class space    used 9892K, committed 10432K, reserved 1048576K
+[jstat -gcutil]      -  79.99   0.00  89.65  98.46  94.83     24     0.079     0     0.000    14     0.028     0.108
+[health] status=200/200/200 ms=0/2/2 P50=2ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 10 @ 2026-12-05 16:17:01 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 55446K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 5 young (10240K), 2 survivors (4096K)
+ Metaspace       used 73602K, committed 74752K, reserved 1114112K
+  class space    used 9892K, committed 10432K, reserved 1048576K
+[jstat -gcutil]      -  79.99   6.90  89.65  98.46  94.83     24     0.079     0     0.000    14     0.028     0.108
+[health] status=200/200/200 ms=1/1/1 P50=1ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 11 @ 2026-12-05 16:27:02 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 57969K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 6 young (12288K), 2 survivors (4096K)
+ Metaspace       used 73602K, committed 74752K, reserved 1114112K
+  class space    used 9892K, committed 10432K, reserved 1048576K
+[jstat -gcutil]      -  79.99  10.34  89.65  98.46  94.83     24     0.079     0     0.000    14     0.028     0.108
+[health] status=200/200/200 ms=0/1/2 P50=1ms
+[report] status=200 code=0 ms=7ms
+[ws] ok=true ms=4ms reason=ok
+[errors] 0
+
+===== 样本 12 @ 2026-12-05 16:37:02 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 91918K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 22 young (45056K), 2 survivors (4096K)
+ Metaspace       used 74036K, committed 75264K, reserved 1114112K
+  class space    used 10003K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  79.99  62.07  89.65  98.46  94.83     24     0.079     0     0.000    14     0.028     0.108
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=6ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 13 @ 2026-12-05 16:47:02 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 55468K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 5 young (10240K), 2 survivors (4096K)
+ Metaspace       used 74063K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94   6.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/1/7 P50=1ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 14 @ 2026-12-05 16:57:03 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 57301K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 6 young (12288K), 2 survivors (4096K)
+ Metaspace       used 74063K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  10.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=3/4/7 P50=4ms
+[report] status=200 code=0 ms=20ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+===== 样本 15 @ 2026-12-05 17:07:03 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 59554K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 7 young (14336K), 2 survivors (4096K)
+ Metaspace       used 74063K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  13.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=4/4/4 P50=4ms
+[report] status=200 code=0 ms=59ms
+[ws] ok=true ms=11ms reason=ok
+[errors] 0
+
+===== 样本 16 @ 2026-12-05 17:17:04 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 62030K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 8 young (16384K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  16.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/3/5 P50=3ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+===== 样本 17 @ 2026-12-05 17:27:05 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 63926K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 9 young (18432K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  20.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/4/5 P50=4ms
+[report] status=200 code=0 ms=21ms
+[ws] ok=true ms=13ms reason=ok
+[errors] 0
+
+===== 样本 18 @ 2026-12-05 17:37:05 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 66031K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 10 young (20480K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  20.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/4/4 P50=4ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=14ms reason=ok
+[errors] 0
+
+===== 样本 19 @ 2026-12-05 17:47:06 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 68490K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 11 young (22528K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  23.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/3/3 P50=3ms
+[report] status=200 code=0 ms=15ms
+[ws] ok=true ms=13ms reason=ok
+[errors] 0
+
+===== 样本 20 @ 2026-12-05 17:57:06 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 70301K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 12 young (24576K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  26.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=3/4/5 P50=4ms
+[report] status=200 code=0 ms=17ms
+[ws] ok=true ms=12ms reason=ok
+[errors] 0
+
+===== 样本 21 @ 2026-12-05 18:07:07 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 72726K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 13 young (26624K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  30.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/4/4 P50=4ms
+[report] status=200 code=0 ms=20ms
+[ws] ok=true ms=14ms reason=ok
+[errors] 0
+
+===== 样本 22 @ 2026-12-05 18:17:08 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 74862K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 14 young (28672K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  33.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/2/3 P50=2ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+===== 样本 23 @ 2026-12-05 18:27:08 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 77059K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 16 young (32768K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  40.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/3/3 P50=3ms
+[report] status=200 code=0 ms=19ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+===== 样本 24 @ 2026-12-05 18:37:09 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 79077K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 17 young (34816K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  43.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/3/4 P50=3ms
+[report] status=200 code=0 ms=19ms
+[ws] ok=true ms=14ms reason=ok
+[errors] 0
+
+===== 样本 25 @ 2026-12-05 18:47:09 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 81351K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 18 young (36864K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  46.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/2/3 P50=2ms
+[report] status=200 code=0 ms=25ms
+[ws] ok=true ms=11ms reason=ok
+[errors] 0
+
+===== 样本 26 @ 2026-12-05 18:57:10 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 83245K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 19 young (38912K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  50.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/2/4 P50=2ms
+[report] status=200 code=0 ms=19ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 27 @ 2026-12-05 19:07:10 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 85802K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 20 young (40960K), 2 survivors (4096K)
+ Metaspace       used 74065K, committed 75264K, reserved 1114112K
+  class space    used 10011K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  53.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=2/3/4 P50=3ms
+[report] status=200 code=0 ms=59ms
+[ws] ok=true ms=11ms reason=ok
+[errors] 0
+
+===== 样本 28 @ 2026-12-05 19:17:11 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 87958K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 21 young (43008K), 2 survivors (4096K)
+ Metaspace       used 74073K, committed 75264K, reserved 1114112K
+  class space    used 10013K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  56.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/2/5 P50=2ms
+[report] status=200 code=0 ms=19ms
+[ws] ok=true ms=11ms reason=ok
+[errors] 0
+
+===== 样本 29 @ 2026-12-05 19:27:12 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 90262K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 22 young (45056K), 2 survivors (4096K)
+ Metaspace       used 74073K, committed 75264K, reserved 1114112K
+  class space    used 10013K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  60.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/2/3 P50=2ms
+[report] status=200 code=0 ms=16ms
+[ws] ok=true ms=12ms reason=ok
+[errors] 0
+
+===== 样本 30 @ 2026-12-05 19:37:12 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 92417K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 23 young (47104K), 2 survivors (4096K)
+ Metaspace       used 74073K, committed 75264K, reserved 1114112K
+  class space    used 10013K, committed 10560K, reserved 1048576K
+[jstat -gcutil]      -  99.94  63.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/2/3 P50=2ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 31 @ 2026-12-05 19:47:13 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 102011K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 28 young (57344K), 2 survivors (4096K)
+ Metaspace       used 74117K, committed 75392K, reserved 1114112K
+  class space    used 10024K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  99.94  80.00  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=0/2/2 P50=2ms
+[report] status=200 code=0 ms=16ms
+[ws] ok=true ms=5ms reason=ok
+[errors] 0
+
+===== 样本 32 @ 2026-12-05 19:57:13 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 104481K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 29 young (59392K), 2 survivors (4096K)
+ Metaspace       used 74117K, committed 75392K, reserved 1114112K
+  class space    used 10024K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  99.94  83.33  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=10ms
+[ws] ok=true ms=7ms reason=ok
+[errors] 0
+
+===== 样本 33 @ 2026-12-05 20:07:13 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 106448K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 30 young (61440K), 2 survivors (4096K)
+ Metaspace       used 74117K, committed 75392K, reserved 1114112K
+  class space    used 10024K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  99.94  86.67  90.23  98.41  94.80     25     0.083     0     0.000    14     0.028     0.111
+[health] status=200/200/200 ms=1/3/3 P50=3ms
+[report] status=200 code=0 ms=21ms
+[ws] ok=true ms=75ms reason=ok
+[errors] 0
+
+===== 样本 34 @ 2026-12-05 20:17:14 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 52552K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 4 young (8192K), 3 survivors (6144K)
+ Metaspace       used 74044K, committed 75392K, reserved 1114112K
+  class space    used 10005K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80   0.00  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/2/3 P50=2ms
+[report] status=200 code=0 ms=24ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 35 @ 2026-12-05 20:27:14 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 55417K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 5 young (10240K), 3 survivors (6144K)
+ Metaspace       used 74048K, committed 75392K, reserved 1114112K
+  class space    used 10006K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80   3.45  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=17ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 36 @ 2026-12-05 20:37:15 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 57507K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 7 young (14336K), 3 survivors (6144K)
+ Metaspace       used 74048K, committed 75392K, reserved 1114112K
+  class space    used 10006K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  10.34  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=15ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 37 @ 2026-12-05 20:47:15 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 59787K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 8 young (16384K), 3 survivors (6144K)
+ Metaspace       used 74048K, committed 75392K, reserved 1114112K
+  class space    used 10006K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  13.79  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=14ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 38 @ 2026-12-05 20:57:15 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 61951K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 9 young (18432K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  17.24  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/2 P50=1ms
+[report] status=200 code=0 ms=21ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 39 @ 2026-12-05 21:07:16 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 64058K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 10 young (20480K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  20.69  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/2/2 P50=2ms
+[report] status=200 code=0 ms=15ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 40 @ 2026-12-05 21:17:16 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 66250K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 11 young (22528K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  24.14  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=9ms
+[ws] ok=true ms=8ms reason=ok
+[errors] 0
+
+===== 样本 41 @ 2026-12-05 21:27:17 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 67943K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 12 young (24576K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  27.59  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/2/2 P50=2ms
+[report] status=200 code=0 ms=18ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 42 @ 2026-12-05 21:37:17 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 70484K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 13 young (26624K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  31.03  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=14ms
+[ws] ok=true ms=7ms reason=ok
+[errors] 0
+
+===== 样本 43 @ 2026-12-05 21:47:18 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 73064K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 14 young (28672K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  34.48  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=9ms
+[ws] ok=true ms=7ms reason=ok
+[errors] 0
+
+===== 样本 44 @ 2026-12-05 21:57:18 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 75046K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 15 young (30720K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  34.48  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/1/3 P50=1ms
+[report] status=200 code=0 ms=16ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 45 @ 2026-12-05 22:07:18 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 77330K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 16 young (32768K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  37.93  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/2/2 P50=2ms
+[report] status=200 code=0 ms=10ms
+[ws] ok=true ms=6ms reason=ok
+[errors] 0
+
+===== 样本 46 @ 2026-12-05 22:17:19 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 79331K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 17 young (34816K), 3 survivors (6144K)
+ Metaspace       used 74050K, committed 75392K, reserved 1114112K
+  class space    used 10007K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  41.38  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=2/5/59 P50=5ms
+[report] status=200 code=0 ms=90ms
+[ws] ok=true ms=44ms reason=ok
+[errors] 0
+
+===== 样本 47 @ 2026-12-05 22:27:19 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 82802K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 19 young (38912K), 3 survivors (6144K)
+ Metaspace       used 74072K, committed 75392K, reserved 1114112K
+  class space    used 10012K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  48.28  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=2/2/4 P50=2ms
+[report] status=200 code=0 ms=20ms
+[ws] ok=true ms=9ms reason=ok
+[errors] 0
+
+===== 样本 48 @ 2026-12-05 22:37:20 =====
+[jcmd GC.heap_info]
+28936:
+ garbage-first heap   total 116736K, used 84932K [0x0000000701c00000, 0x0000000800000000)
+  region size 2048K, 20 young (40960K), 3 survivors (6144K)
+ Metaspace       used 74072K, committed 75392K, reserved 1114112K
+  class space    used 10012K, committed 10624K, reserved 1048576K
+[jstat -gcutil]      -  83.80  51.72  90.23  98.21  94.18     26     0.129     0     0.000    16     0.163     0.292
+[health] status=200/200/200 ms=1/2/4 P50=2ms
+[report] status=200 code=0 ms=21ms
+[ws] ok=true ms=10ms reason=ok
+[errors] 0
+
+# 结束: 2026-12-05 22:46:58，已采样 48 次

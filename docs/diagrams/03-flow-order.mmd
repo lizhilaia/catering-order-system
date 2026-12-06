@@ -1,0 +1,47 @@
+%% 图名：03 下单流程（已实现，I-05 扫码 → I-06 下单 → I-07 可查）
+%% 事实来源：
+%%   docs/README.md 7.12.1 扫码流程（L510-528）、7.12.2 两种错误（L530-540）、7.12.3 令牌 scope（L542-554）
+%%   docs/README.md 7.12.5 顾客端只读接口（L581-589）
+%%   docs/README.md 7.13.1 请求与响应（L603-620）、7.13.2 并发与幂等四层（L622-631）、
+%%                    7.13.3 库存预扣与回滚（L633-643）、7.13.4 错误对照（L645-653）
+%%   docs/README.md 7.12.4 I-06 三个键族（L571-579）
+%%   代码：service/CustomerOrderService（L53-124 幂等-锁-推送顺序）、
+%%         service/OrderService（L72-132 预扣-扣减-落库-桌台-日志-清缓存）、
+%%         service/StockPreDeductService、service/TableLockService、service/OrderNoGenerator
+%%   sql/schema.sql biz_order L160-186、order_item L191-211、dining_table L78-91
+%% 生成日期：2026-12-04
+%% 实现状态：全部节点已实现并有证据（docs/evidence/i05-customer.md、i06-order.md、i07-order.md）
+flowchart TD
+  A["顾客扫描桌面二维码 pages/menu?storeId=1&tableId=1&sig=..."] --> B["POST /api/customer/guest-token 请求体 storeId / tableId / sig 公开端点"]
+  B --> B1{"签名与门店桌台校验"}
+  B1 -->|"签名不符 缺 sig 门店或桌台不存在"| B2["4001 二维码无效或已失效 四种失败合并成同一句"]
+  B1 -->|"桌台为 3 待结账 4 待清台 或 门店停业"| B3["4002 桌台不可用或门店暂停营业"]
+  B1 -->|"通过"| C["签发访客令牌 30 分钟 scope=guest 前端会话级存储"]
+  C --> D["GET /api/customer/dish-categories 与 /api/customer/dish/list 与 /api/customer/dish/{dishId} 只读 详情不缓存"]
+  D --> E["选规格加购 规格弹窗售罄置灰 购物车持久化 cart:{storeId}:{tableId} 幂等键随车走"]
+  E --> F["确认页 POST /api/customer/order 请求体不含任何金额字段"]
+  F --> G["幂等快路 按 uk_order_idempotent 查一次"]
+  G -->|"命中且同店同桌"| G1["返回原订单 不重复扣库存 不推 NEW_ORDER"]
+  G -->|"未命中"| H["桌台锁 SET catering:lock:table:{storeId}:{tableId} NX PX 10s"]
+  H -->|"抢锁失败"| H1["4001 订单正在提交 请稍后重试"]
+  H --> I["锁内再查一次幂等键 两个同键请求可能同时穿过第 1 层"]
+  I --> J["OrderService 事务开始 校验门店营业与桌台可用 组装明细快照 同 skuId 先合并数量"]
+  J --> K["Redis Lua 整单预扣 catering:stock:{storeId}:{skuId} 先全检后统一 DECRBY"]
+  K -->|"任一规格不足 整单一个都不扣"| K1["4003 库存不足"]
+  K -->|"Redis 不可用 fail-closed"| K2["5000 服务异常 请稍后重试"]
+  K --> L["数据库条件扣减 UPDATE dish_sku 置 stock=stock-? 条件 id 与 store_id 匹配且 stock 大于等于 ? 且 status=1 且 deleted=0"]
+  L -->|"影响 0 行"| L1["复查规格状态 已下架或已删 4001 菜品不存在 否则 4003 库存不足"]
+  L --> M["插入 biz_order status=0 待接单 source=1 扫码 total_amount=pay_amount discount_amount=0"]
+  M --> N["逐行插入 order_item 快照 菜名 规格名 成交单价 小计 status=0 待制作"]
+  N --> O["桌台置 2 已下单 dining_table.status"]
+  O --> P["写操作日志 ORDER_CREATE 同事务"]
+  P --> Q["事务提交 afterCommit 清四类菜品视图键 不清 stock 键"]
+  Q --> R["事务返回后 finally 释放桌台锁 提交前解锁会让并发第二单读到未提交库存"]
+  R --> S["解锁之后调用 PushService 推 NEW_ORDER 旁路 异常只记 warn"]
+  S --> T["返回 orderNo status=0 totalAmount payAmount createdAt"]
+  G1 --> T
+  T --> U["顾客端可用 GET /api/customer/order/{orderNo} 查询 三重校验 5 秒轮询"]
+  classDef ok fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef err fill:#fdecea,stroke:#c62828,color:#8e0000
+  class A,B,C,D,E,F,G,G1,H,I,J,K,L,M,N,O,P,Q,R,S,T,U ok
+  class B2,B3,H1,K1,K2,L1 err

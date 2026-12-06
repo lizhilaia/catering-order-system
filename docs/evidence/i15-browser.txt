@@ -1,0 +1,15 @@
+PASS  报表页 KPI 净额与接口一致 — 页面=¥105.00 接口=¥105.00
+PASS  1366 宽度下无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  SVG 内全部 text 两两矩形不相交 — text=18 重叠=0
+PASS  图例与绘图区不相交 — legendIntersects=false
+PASS  时段柱已渲染（有营业额的小时） — bars=2
+[截图] shots-i15/i15-01-report-overview.png
+PASS  总部点击门店「查看」后下钻为单店（数据刷新） — scopeTag=二号店（隔离验证店） mode=STORE
+[截图] shots-i15/i15-02-drill-down.png
+PASS  排行口径可切换到「按金额」 — header按金额=true
+[截图] shots-i15/i15-03-sort-amount.png
+PASS  空时间窗展示空状态且 KPI 为 0 — empty="当前时间窗没有已结账订单，换一个日期或门店再看。" net=¥0.00
+[截图] shots-i15/i15-04-empty.png
+PASS  收银员访问 /admin/reports → 403 页 — path=/403
+[截图] shots-i15/i15-05-cashier-403.png
+[完成] 浏览器阶段 9 项（HTTP 27 + 浏览器 9 = 合计 36），失败 0

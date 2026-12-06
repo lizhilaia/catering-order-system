@@ -1,0 +1,12 @@
+
+=============== 7. 浏览器：退款申请 / 待审核通过 / 交班报表与打印 / KDS 取消 ===============
+PASS  退款页按订单定位并显示状态 — status=已结账
+PASS  收银员整单退款提交后进入待审核提示 — notice=已提交店长审核：整单退款 ¥60.00（订单状态未变）
+PASS  退款记录表出现 1 条 — rows=1
+PASS  店长待审核列表有数据 — rows=1
+PASS  店长审核通过并提示 — notice=已审核通过：¥60.00（库存已回补）
+PASS  交班页展示进行中班次与汇总 — state={"shiftNo":"SF17964032217974538","status":0,"matched":true,"cashAmount":0,"onlineAmount":0,"refundAmount":0,"discountAmount":0,"orderCount":0,"notice":"","printNotice":""}
+PASS  页面交班后显示已交班与核对结果 — state={"shiftNo":"SF17964032217974538","status":1,"matched":true,"cashAmount":0,"onlineAmount":0,"refundAmount":60,"discountAmount":0,"orderCount":0,"notice":"交班完成：SF17964032217974538，与支付记录核对一致","printNotice":""}
+PASS  交班报表打印已上报（非 ERROR） — state={"shiftNo":"SF17964032217974538","status":1,"matched":true,"cashAmount":0,"onlineAmount":0,"refundAmount":60,"discountAmount":0,"orderCount":0,"notice":"交班完成：SF17964032217974538，与支付记录核对一致","printNotice":""}
+PASS  打印交班报表日志已落库 — logs=4
+PASS  KDS 收到 ORDER_CANCEL 后卡片消失 — before=48 after=47

@@ -1,0 +1,12 @@
+============ I-12 KDS 同状态消息静默增量（只读） ============
+时间 2026/12/4 21:47:16  后端 http://localhost:8080  管理端 http://localhost:5173
+[准备] 真实订单号 S001202612040207（只读查询）
+PASS  注入前连接正常且无补齐横幅 — connection=connected recoveredCount=null
+[注入] ORDER_STATUS old=new=1 orderNo=S001202612040207
+PASS  同状态推送后不显示「已补齐」横幅 — recovered banner absent=true
+PASS  recoveredCount 保持不变（仍为 null） — recoveredCount=null
+PASS  未误触超限提示 — overflow absent=true
+PASS  连接仍正常、无操作错误 — connection=connected overflow=false
+[截图] i12-08-kds-silent.png
+
+=============== 汇总：5/5 通过 ===============

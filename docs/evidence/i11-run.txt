@@ -1,0 +1,48 @@
+
+=============== dev 现场（实测后，未清理）===============
+时间 2026/12/4 20:26:58
+后端 http://localhost:8080  管理端 http://localhost:5173
+I11A01	2	I-11 实测
+I11A02	0	I-11 实测
+I11A03	2	I-11 实测
+I11B01	0	I-11 实测
+I11A01	0	14.00
+I11A03	0	15.00
+
+---------------- I-11 dev 实测汇总 ----------------
+PASS  列表返回本店全部桌台（含 4 张 I11 桌台） — total=54
+PASS  I11 桌台初始状态为空闲 0、金额 0.00 — I11A01=0/0 I11A02=0/0 I11A03=0/0 I11B01=0/0
+PASS  开台 0→1 成功 — status=1 label=已开台
+PASS  重复开台 4002（当前已开台，不允许开台） — HTTP 400 4002 桌台当前为「已开台」，不允许开台
+PASS  真实下单后桌台=2、金额=订单 payAmount — status=2 amount=14 payAmount=14
+PASS  已下单直接清台 4002（message 带当前标签） — HTTP 400 桌台当前为「已下单」，不允许清台
+PASS  清台 4→0 成功 — status=0 label=空闲
+PASS  状态 4 但有未结账单：清台 4002，message 说明未结账 — HTTP 400 桌台当前为「待清台」，仍有 1 张未结账订单，不允许清台
+PASS  被拒后 I11B01 仍为 4 — DB status=4
+PASS  无令牌 401 — HTTP 401
+PASS  总部账号 403（提示用门店账号） — HTTP 403 总部账号暂不支持收银台，请用门店账号登录
+PASS  判定顺序：总部 + storeId → 4001（不是 403） — HTTP 400 code=4001
+PASS  列表 storeId 参数 / 头 → 4001 — param=4001 header=4001
+PASS  开台 / 清台 storeId 参数与头 → 4001 — open=4001/4001 clear=4001/4001
+PASS  开台日志含操作人/服务人员/0→1/时间 — cashier01	dining_table	桌台 I11A01 0→1，服务人员=李收银	1
+PASS  清台日志含操作人/服务人员/4→0/时间 — cashier01	dining_table	桌台 I11A02 4→0，服务人员=李收银	1
+PASS  WS AUTH 通过 — accepted=true
+PASS  开台推送 TABLE_STATUS(1) 且字段完整 — bizId=69 label=已开台
+PASS  下单推送 TABLE_STATUS(2) 且字段完整 — bizId=69 label=已下单
+PASS  下单仍推 NEW_ORDER（I-08 冻结契约未变） — orderNo=S001202612040192
+PASS  清台推送 TABLE_STATUS(0) 且字段完整 — bizId=68 label=空闲
+PASS  dev 构建暴露 __posState 钩子 — tables=54
+PASS  总览加载本店全部桌台 — tables=54
+PASS  1024×768 无横向滚动 — innerWidth=1024 docScrollWidth=1009 bodyScrollWidth=993
+PASS  网格与右侧操作区不重叠、操作区不出屏 — gridRight=676 actionsLeft=692 actionsRight=966
+PASS  开台/清台按钮高度 ≥48px — open=48 clear=48
+PASS  区域筛选生效 — filtered=4
+PASS  搜索「I11A03」回车定位到该桌 — selected=I11A03
+PASS  浏览器点击开台：I11A02 变为已开台 — status=1
+PASS  浏览器点击清台：I11A02 4→0 — status=0
+PASS  已下单清台被拒：页面显示 4002 提示且卡片仍为 2 — op-error=桌台当前为「已下单」，不允许清台
+PASS  TABLE_STATUS(3) 着色为待结账红（消息消费验证，非业务写入） — borderTopColor=rgb(214, 69, 69)
+PASS  TABLE_STATUS(4) 着色为待清台灰（消息消费验证，非业务写入） — borderTopColor=rgb(134, 142, 150)
+
+检查项 33 条，失败 0 条
+结果 PASS

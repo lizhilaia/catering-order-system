@@ -1,0 +1,93 @@
+
+=============== 1. HTTP 契约检查 ===============
+--- 1.1 下单现场 ---
+新订单 S001202612040004 门店 1 桌台 A02 合计 23
+
+--- 1.2 顾客查询：字段与明细快照 ---
+响应字段:
+acceptedAt,createdAt,items,orderNo,payAmount,readyAt,remark,settledAt,status,statusLabel,tableNo,totalAmount
+items[0]:
+{"dishName":"扬州炒饭","skuName":"小份","price":15,"quantity":1,"amount":15,"remark":"","status":0,"statusLabel":"待制作"}
+
+--- 1.3 三重校验：他桌、他店、不存在都是同一句 4001 ---
+同店他桌令牌: HTTP 400 code=4001 message=订单不存在
+他店令牌: HTTP 400 code=4001 message=订单不存在
+本桌令牌 + 不存在的订单号: HTTP 400 code=4001 message=订单不存在
+
+--- 1.4 顾客查询鉴权 ---
+无令牌: HTTP 401 code=401
+员工令牌: HTTP 403 code=403 message=顾客端接口仅接受访客令牌，请重新扫码
+带 storeId 参数: HTTP 400 code=4001 message=顾客端接口不接受 storeId，门店由扫码令牌确定
+
+--- 1.5 后台列表：默认分页、排序、行字段 ---
+pageNum=1 pageSize=20 total=7 本页行数=7
+行字段:
+createdAt,id,orderNo,payAmount,source,sourceLabel,status,statusLabel,tableNo,totalAmount
+首行:
+{"id":23,"orderNo":"S001202612040004","tableNo":"A02","source":1,"sourceLabel":"扫码","status":0,"statusLabel":"待接单","totalAmount":23,"payAmount":23,"createdAt":"2026-12-04T10:22:56"}
+
+--- 1.6 后台列表：筛选与参数边界 ---
+今天区间: total=4，本页=4 行
+status=0: total=4，标签集合=待接单
+status=3（已结账）: total=0
+总部缺 storeId: HTTP 400 code=4001 message=总部调用须指定门店 storeId
+status=6 非法: HTTP 400 code=4001 message=订单状态非法，允许 0–5
+dateFrom 晚于 dateTo: HTTP 400 code=4001 message=开始日期不能晚于结束日期
+pageSize=101 超上限: HTTP 400 code=4001 message=每页条数允许 1–100
+pageNum=0: HTTP 400 code=4001 message=页码至少为 1
+无令牌访问列表: HTTP 401 code=401
+
+--- 1.7 门店范围：店长只见本店，传他店 403 ---
+店长（manager01）: total=7，本页 7 行
+店长传 storeId=2: HTTP 403 code=403 message=无权访问其他门店的数据
+店长可见订单号样本: S001202612040004 S001202612040003 S001202612040002
+
+--- 1.8 详情 ---
+详情字段: acceptedAt,createdAt,discountAmount,guestCount,id,items,orderNo,payAmount,readyAt,remark,settledAt,source,sourceLabel,status,statusLabel,storeId,tableNo,totalAmount
+明细 2 行，整单备注「I-07 查询实测单」，状态 待接单，金额 23/0/23
+详情查不存在的 id: HTTP 404 code=404 message=订单不存在
+店长查本店订单详情: HTTP 200（应为 200，归属正常）
+他店对照单 S002202612040003，门店 2，主键 24
+1 号店店长查 2 号店订单: HTTP 403 code=403 message=无权访问其他门店的数据
+店长导出他店（有单门店）: HTTP 403
+
+--- 1.9 CSV 导出 ---
+HTTP 200
+Content-Type:
+text/csv;charset=UTF-8
+Content-Disposition:
+attachment; filename="orders-all.csv"
+前 3 字节: 0xef bb bf（UTF-8 BOM）
+表头:
+"订单号","桌台","来源","金额","状态","下单时间"
+首行:
+"S001202612040004","A02","扫码","23.00","待接单","2026-12-04 10:22:56"
+数据行数: 7，与列表 total 7 对比：一致
+历史区间导出（2020-01-01~02）: 0 行数据（只应有表头）
+店长导出他店: HTTP 403，响应类型 application/json
+匿名导出直链: HTTP 401（必须拒绝，不允许匿名取数）
+
+--- 1.10 状态同步验证入口 ---
+本轮订单号 S001202612040004
+说明：本轮无状态流转接口（接单属 I-09），状态同步用 SQL 改库后复跑本脚本验证：
+  mysql -uroot -proot catering_order_dev -e "UPDATE biz_order SET status=1, accepted_at=NOW() WHERE order_no='S001202612040004'"
+  node docs/evidence/scripts/i07-order-check.mjs --only customer --order-no S001202612040004 --expect-status-label 制作中
+  （管理端列表与详情同样在该 SQL 之后复跑 --only admin 观察标签变化）
+
+=============== 2. 管理端浏览器实测 ===============
+管理端 /admin/orders 行数=4，分页文案「Total 4」
+注：分页内置文案是英文「Total」——管理端从未给 Element Plus 配中文 locale（I-03 起的既有现象，非本轮引入），已记入交接卡遗留项。
+抽屉文本摘要:
+订单号 S001202612040004 桌台 A02 来源 扫码 状态 待接单 下单时间 2026-12-04 10:22:56 接单时间 — 出餐时间 — 结账时间 — 就餐人数 1 整单备注 I-07 查询实测单 明细 菜品 规格 单价 数量 小计 备注 状态 扬州炒饭 小份 15.00 1 15.00 — 待制作 凉拌黄瓜 默认 8.00 1 8.00 — 待制作 合计 ¥23.00 优惠 ¥0.00 应收 ¥23.00
+下载文件 orders-20261204.csv，375 字节，4 行数据
+下载表头:
+"订单号","桌台","来源","金额","状态","下单时间"
+下载首行:
+"S001202612040004","A02","扫码","23.00","待接单","2026-12-04 10:22:56"
+
+=============== 3. 顾客端进度页实测 ===============
+状态标签「待接单」，明细 2 行
+时间轴:
+下单=2026-12-04 10:22:56 | 接单=待到达 | 出餐=待到达 | 结账=待到达
+页面停留 11 秒内订单查询请求 2 次（基线 1，status=0/待接单）
+离页后 12 秒内订单查询请求 0 次

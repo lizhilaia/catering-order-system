@@ -1,0 +1,46 @@
+# 测试专用配置：独立库，避免契约测试写坏开发库 catering_order_dev。
+# 默认库用 catering_order_test_iso，与历史上的 catering_order_test 分开：后者长期被无清理的测试写入，
+# 已累积上万个菜品行（I-08 轮曾在这里撞出 2 条唯一键碰撞）。测试类现在都带 @AfterEach 自清，
+# 但库本身仍按“专用、可整库重建”管理，不和任何手工验证共用。
+# 首次运行前建库并导入（schema.sql/init_data.sql 里的库名要换成 catering_order_test_iso）：
+#   mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS catering_order_test_iso CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
+# 需要换库时用 TEST_DB_NAME 覆盖，不必改本文件。
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${TEST_DB_NAME:catering_order_test_iso}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+  # 测试用 Redis：契约测试不假设本机一定开着 Redis。
+  # Redis 不可用时缓存层整体降级直查数据库，测试仍须通过——这条降级路径本身就是验收项之一。
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 300ms
+      connect-timeout: 500ms
+
+# 测试固定密钥，只用于测试库，不得复用开发或生产密钥
+qr:
+  sign-secret: test-only-qr-sign-secret-0123456789abcdef
+
+# 令牌密钥：主配置已去掉默认值（fail-fast），测试环境在这里给固定值，
+# 保证契约测试不依赖外部环境变量。
+jwt:
+  secret: test-only-jwt-secret-0123456789abcdef
+
+guest-token:
+  expire-seconds: 1800
+
+# 测试图片落到 target 目录，不污染工程根目录的 uploads
+upload:
+  dir: target/test-uploads
+
+# I-08：MockMvc（MOCK）环境的 ServletContext 里没有 ServerContainer，容器级缓冲配置必须跳过；
+# 需要真容器的 RANDOM_PORT 测试类用 @SpringBootTest(properties = "push.container-limits=true") 打开。
+push:
+  container-limits: false
+
+logging:
+  level:
+    root: warn
+    com.catering: warn

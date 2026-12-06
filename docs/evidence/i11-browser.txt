@@ -1,0 +1,6 @@
+
+=============== 3. 浏览器实测（Edge headless + CDP，1024×768）===============
+布局：{"innerWidth":1024,"innerHeight":768,"docScrollWidth":1009,"bodyScrollWidth":993,"gridRight":676,"actionsLeft":692,"actionsRight":966,"openHeight":48,"clearHeight":48}
+区域筛选「I-11 实测」后显示 4 张
+    [模拟] SQL 置 I11A02 status=4（仅制造清台前置；4 的真实写入属 I-12）
+已恢复 I11A03=2（DB 未被 __posPush 改写）

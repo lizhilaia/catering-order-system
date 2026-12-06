@@ -1,0 +1,30 @@
+
+=============== 浏览器（1024×768）===============
+布局 {"innerWidth":1024,"scrollWidth":1009,"bodyScrollWidth":993,"gridRight":676,"actionsLeft":692,"createHeight":48,"settleHeight":48}
+PASS  1024×768 无横向滚动 — scrollWidth=1009 innerWidth=1024
+PASS  网格与右侧操作区不重叠 — gridRight=676 actionsLeft=692
+PASS  开单/结账按钮高度 ≥48px — create=48 settle=48
+[截图] i12-01-overview-1024.png
+购物车件数=1
+开单成功 orderId=229 status=0
+PASS  页面开单：订单 0、桌台 2 — orderId=229 order=0
+[截图] i12-02-order-created.png
+退菜后 {"count":2,"total":"合计 ¥30.00"}
+PASS  改单页退菜后仍有明细且金额重算 — count=2 total=合计 ¥30.00
+[截图] i12-03-order-edit.png
+页面内二次结算：http=400 code=4004 msg=订单当前为「已结账」，不允许结算
+PASS  页面内二次结算 → 4004（带「已结账」） — http=400 code=4004
+发起结账：已发起结账：桌台 I12A04 → 待结账，应收合计 ¥30.00
+PASS  结算页 1024 无横向滚动、按钮 ≥48px — {"scrollWidth":1009,"innerWidth":1024,"submitHeight":48}
+[截图] i12-04-settle-page.png
+现金结算结果 {"status":1,"order":3,"text":"状态：已支付 · ¥30.00"}
+PASS  页面现金结算：支付 1、订单 3 — payment=1 order=3
+[截图] i12-05-cash-paid.png
+模拟支付内容：MOCKPAY:PAY17963913272501047
+PASS  模拟支付面板内容为 MOCKPAY 且非链接 — content=MOCKPAY:PAY17963913272501047
+[截图] i12-06-mock-pay.png
+演示支付成功 {"payment":1,"order":3,"text":"状态：已支付 · ¥12.00  · 等待模拟支付确认…"}
+PASS  演示入口支付成功：支付 1、订单 3 — payment=1 order=3
+[截图] i12-07-mock-paid.png
+/pos/order/new 直达 {"path":"/pos/order/new","newMode":true}
+PASS  /pos/order/new 路由可直达（未被 :orderId 吃掉） — path=/pos/order/new

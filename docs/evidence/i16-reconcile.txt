@@ -1,0 +1,94 @@
+﻿=== 对账口径 ===
+实收 = Σ payment(status=1) − Σ refund(audit_status=1)；逐笔：pay_amount = Σ 该单已支付；refund.amount = Σ refund_item.amount。
+库=catering_order_dev 门店过滤=(全部)
+
+=== SQL 1/5：订单 pay_amount ≠ Σ 已支付 ===
+SELECT COUNT(*) FROM biz_order o
+ WHERE o.deleted=0 AND o.status IN (3,5)
+   AND (SELECT COALESCE(SUM(p.amount),0) FROM payment_record p
+         WHERE p.order_id=o.id AND p.status=1 AND p.deleted=0) <> o.pay_amount
+结果: 0
+PASS  订单金额与支付记录逐笔一致（差异 0） — mismatch=0
+
+=== SQL 2/5：已结账订单缺少已支付记录 ===
+SELECT COUNT(*) FROM biz_order o
+ WHERE o.deleted=0 AND o.status IN (3,5)
+   AND NOT EXISTS (SELECT 1 FROM payment_record p
+                    WHERE p.order_id=o.id AND p.status=1 AND p.deleted=0)
+结果: 0
+PASS  每张已结账订单都有已支付记录 — missing=0
+
+=== SQL 3/5：同一订单多条已支付记录 ===
+SELECT COUNT(*) FROM (
+  SELECT p.order_id FROM payment_record p
+   WHERE p.status=1 AND p.deleted=0
+   GROUP BY p.order_id HAVING COUNT(*) > 1
+) t
+结果: 0
+PASS  一单最多一条已支付记录 — duplicate=0
+
+=== SQL 4/5：退款单 amount ≠ Σ refund_item.amount ===
+SELECT COUNT(*) FROM refund_record r
+ WHERE r.deleted=0
+   AND (SELECT COALESCE(SUM(ri.amount),0) FROM refund_item ri
+         WHERE ri.refund_id=r.id AND ri.deleted=0) <> r.amount
+结果: 0
+PASS  Σ refund_item.amount = refund_record.amount（差异 0） — mismatch=0
+
+=== SQL 5/5：已通过退款 > 订单实付 ===
+SELECT COUNT(*) FROM refund_record r JOIN biz_order o ON o.id=r.order_id
+ WHERE r.deleted=0 AND r.audit_status=1
+   AND r.amount > o.pay_amount
+结果: 0
+PASS  Σ 已通过退款 ≤ pay_amount（超额 0） — overpay=0
+
+=== 总量（对账三方）===
+orders | Σpay_amount | Σpaid | Σrefund | Σrefund_item
+16 | 483.00 | 483.00 | 255.00 | 255.00
+PASS  Σpay_amount = Σ已支付 — 483.00 vs 483.00
+PASS  Σ退款 = Σ退款明细 — 255.00 vs 255.00
+净实收 = Σpaid − Σrefund = 228.00
+
+=== 逐订单明细（最近 30 张已结账/已退款）===
+order_no | status | pay_amount | paid | approved_refund | net
+S001202612050029 | 3 | 15.00 | 15.00 | 0.00
+ | 15.00
+S001202612050027 | 3 | 15.00 | 15.00 | 0.00
+ | 15.00
+S001202612050025 | 3 | 15.00 | 15.00 | 0.00
+ | 15.00
+S001202612050023 | 3 | 15.00 | 15.00 | 0.00
+ | 15.00
+S001202612050021 | 5 | 60.00 | 60.00 | 60.00
+ | 0.00
+S001202612050020 | 5 | 30.00 | 30.00 | 30.00
+ | 0.00
+S001202612050018 | 3 | 45.00 | 45.00 | 0.00
+ | 45.00
+S001202612050016 | 5 | 105.00 | 105.00 | 105.00
+ | 0.00
+S001202612050015 | 5 | 60.00 | 60.00 | 60.00
+ | 0.00
+S001202612040210 | 3 | 12.00 | 12.00 | 0.00
+ | 12.00
+S001202612040208 | 3 | 24.00 | 24.00 | 0.00
+ | 24.00
+S001202612040207 | 3 | 12.00 | 12.00 | 0.00
+ | 12.00
+S001202612040206 | 3 | 30.00 | 30.00 | 0.00
+ | 30.00
+S001202612040205 | 3 | 12.00 | 12.00 | 0.00
+ | 12.00
+S001202612040204 | 3 | 12.00 | 12.00 | 0.00
+ | 12.00
+S001202612040203 | 3 | 21.00 | 21.00 | 0.00 | 21.00
+
+=== 逐退款单明细（最近 30 条）===
+refund_no | order_no | type | amount | item_sum | audit_status
+RFD17964032210955152 | S001202612050021 | 1 | 60.00 | 60.00 | 1
+RFD17964032201378807 | S001202612050020 | 1 | 30.00 | 30.00 | 1
+RFD17964032184976274 | S001202612050016 | 2 | 90.00 | 90.00 | 1
+RFD17964032184351759 | S001202612050016 | 2 | 15.00 | 15.00 | 1
+RFD17964032179036319 | S001202612050015 | 1 | 60.00 | 60.00 | 1
+
+合计 7 项，通过 7，失败 0

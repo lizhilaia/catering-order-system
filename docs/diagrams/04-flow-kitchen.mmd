@@ -1,0 +1,43 @@
+%% 图名：04 出餐流程（已实现，I-08 推送 + I-09 后厨看板）
+%% 事实来源：
+%%   docs/README.md 7.15.6 触发点与降级（L791-797）
+%%   docs/README.md 7.16.1 三条接口与权限（L821-833）、7.16.2 状态流转与 4004（L835-841）、
+%%                    7.16.3 列表口径（L843-848）、7.16.5 归档规则（L859-862）、7.16.6 ws 客户端（L864-871）
+%%   docs/README.md 7.14.1 三套枚举（L684-694）—— 整单 OrderStatus 与明细 OrderItemStatus 不可互换
+%%   docs/evidence/i09-kds.md 第 3 节浏览器原样输出、第 5 节验收对照
+%%   代码：service/KdsOrderService（条件更新 0→1→2、afterCommit 推送）、controller/KdsOrderController
+%%   sql/schema.sql biz_order.accepted_at / ready_at L174-176、order_item.status L204
+%% 生成日期：2026-12-04
+%% 实现状态：实线全部已实现（I-09 验收：45 项实测 0 失败、114 条契约测试全绿）
+%% 说明：收银端页面属 I-12 未实现，验收 2 的「收银端同步」只由推送订阅者与后台订单列表体现
+flowchart TD
+  A["顾客下单事务提交后推 NEW_ORDER I-08 唯一业务触发点"] --> B["KDS 客户端连 /ws/push 握手后立刻发 AUTH token + storeId"]
+  B --> C["服务端按账号记录门店入组 客户端传的 storeId 只做一致性校验"]
+  C --> D["NEW_ORDER 到达 2 秒内插入列表顶部 并播放提示音"]
+  D --> D1["提示音 2 秒合并窗口内连续到达只累计不重复响 K-03"]
+  E["GET /api/kds/order/list 首次进入或重连成功后整表刷新兜底"] --> E1["主区 created_at 倒序 待接单与制作中不限创建时间"]
+  E1 --> D
+  D --> F["点击卡片上的接单按钮 loading 防连点"]
+  F --> G["POST /api/kds/order/{id}/accept 权限 kds:view 最小角色 MANAGER"]
+  G -->|"带 storeId 参数"| G0["4001 门店由登录令牌决定"]
+  G --> H["条件更新 WHERE id=? AND store_id=? AND status=0 并写 accepted_at=NOW() 同事务"]
+  H -->|"影响 0 行 跳级 逆向 并发重复点击"| H1["4004 订单当前为「待接单」不允许接单 data 为 null 前端整表刷新"]
+  H --> I["明细 0→1 条件 WHERE order_id=? AND status=0 明细 0 行不回滚整单"]
+  I --> J["写操作日志 接单 object_type=biz_order 同事务"]
+  J --> K["事务提交 afterCommit 推 ORDER_STATUS oldStatus=0 newStatus=1 异常只 warn 不补发"]
+  K --> L["点击出餐按钮"]
+  L --> M["POST /api/kds/order/{id}/ready 权限 kds:view"]
+  M --> N["条件更新 status=1 → 2 并写 ready_at=NOW()"]
+  N -->|"影响 0 行"| N1["4004 订单当前为「制作中」不允许出餐"]
+  N --> O["明细 1→2 + 操作日志"]
+  O --> P["afterCommit 推 ORDER_STATUS 1→2"]
+  P --> Q["顾客端 5 秒轮询 GET /api/customer/order/{orderNo} 同步 statusLabel 与 readyAt"]
+  P --> R["后台订单列表 GET /api/admin/orders 同步 收银端页面属 I-12 未实现"]
+  Q --> S["卡片 readyAt + 5 分钟 纯前端 30 秒定时器移入历史区 K-06"]
+  R --> T["WS 订阅者收到 ORDER_STATUS 四字段齐全 标签取自 OrderStatus"]
+  N1 --> U["跳级与逆向同一句 4004 前端不解析 message 只整表刷新"]
+  H1 --> U
+  classDef ok fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef err fill:#fdecea,stroke:#c62828,color:#8e0000
+  class A,B,C,D,D1,E,E1,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T ok
+  class G0,H1,N1,U err

@@ -1,0 +1,5 @@
+﻿== 改造前（PROTECTED_PATHS 逐个登记）== 2026-12-03 10:21:04
+无令牌 GET /api/unknown/probe => HTTP 404  body.code=404
+无令牌 GET /api/health => HTTP 200  body.code=0
+无令牌 GET /api/auth/me => HTTP 401  body.code=
+无令牌 GET /api/not-exist => HTTP 404  body.code=404

@@ -1,0 +1,136 @@
+﻿=== DDL 前：SHOW CREATE TABLE refund_record ===
+mysql.exe : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 266
++ ... '; $out += (& $mysql --default-character-set=utf8mb4 -uroot -proot -e ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+*************************** 1. row ***************************
+       Table: refund_record
+Create Table: CREATE TABLE `refund_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `refund_no` varchar(32) NOT NULL COMMENT '退款单号',
+  `store_id` bigint NOT NULL COMMENT '门店标识',
+  `order_id` bigint NOT NULL COMMENT '订单主键，关联 biz_order.id',
+  `order_no` varchar(32) NOT NULL COMMENT '订单号快照',
+  `payment_id` bigint NOT NULL DEFAULT '0' COMMENT '原支付记录主键',
+  `refund_type` tinyint NOT NULL DEFAULT '1' COMMENT '退款类型：1 整单退款 2 单品退款',
+  `amount` decimal(10,2) NOT NULL COMMENT '退款金额（元）',
+  `reason` varchar(255) NOT NULL DEFAULT '' COMMENT '退款原因',
+  `audit_status` tinyint NOT NULL DEFAULT '0' COMMENT '审核状态：0 待审核 1 已通过 2 已驳回',
+  `apply_user_id` bigint NOT NULL DEFAULT '0' COMMENT '申请人账号主键',
+  `audit_user_id` bigint NOT NULL DEFAULT '0' COMMENT '审核人账号主键',
+  `audit_at` datetime DEFAULT NULL COMMENT '审核时间',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0 正常 1 已删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_refund_no` (`refund_no`),
+  KEY `idx_refund_order` (`order_id`),
+  KEY `idx_refund_store_status` (`store_id`,`audit_status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退款记录'
+
+=== DDL 前：SHOW CREATE TABLE shift_record ===
+mysql.exe : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 463
++ ... '; $out += (& $mysql --default-character-set=utf8mb4 -uroot -proot -e ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+*************************** 1. row ***************************
+       Table: shift_record
+Create Table: CREATE TABLE `shift_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `shift_no` varchar(32) NOT NULL COMMENT '班次号',
+  `store_id` bigint NOT NULL COMMENT '门店标识',
+  `cashier_id` bigint NOT NULL COMMENT '收银员账号主键',
+  `start_time` datetime NOT NULL COMMENT '班次开始时间',
+  `end_time` datetime DEFAULT NULL COMMENT '班次结束时间',
+  `cash_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '现金收款合计（元）',
+  `online_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '线上收款合计（元）',
+  `refund_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '退款合计（元）',
+  `order_count` int NOT NULL DEFAULT '0' COMMENT '本班订单数',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '班次状态：0 进行中 1 已交班',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0 正常 1 已删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_shift_no` (`shift_no`),
+  KEY `idx_shift_store_time` (`store_id`,`start_time`),
+  KEY `idx_shift_cashier` (`cashier_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='交班记录'
+
+=== DDL 前：refund_item 是否存在（0=不存在）===
+mysql.exe : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 651
++ ... '; $out += (& $mysql --default-character-set=utf8mb4 -uroot -proot -N ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+0
+
+=== DDL 后：SHOW CREATE TABLE refund_record ===
+*************************** 1. row ***************************
+       Table: refund_record
+Create Table: CREATE TABLE `refund_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `refund_no` varchar(32) NOT NULL COMMENT '退款单号',
+  `store_id` bigint NOT NULL COMMENT '门店标识',
+  `order_id` bigint NOT NULL COMMENT '订单主键，关联 biz_order.id',
+  `order_no` varchar(32) NOT NULL COMMENT '订单号快照',
+  `payment_id` bigint NOT NULL DEFAULT '0' COMMENT '原支付记录主键',
+  `refund_type` tinyint NOT NULL DEFAULT '1' COMMENT '退款类型：1 整单退款 2 单品退款',
+  `amount` decimal(10,2) NOT NULL COMMENT '退款金额（元）',
+  `reason` varchar(255) NOT NULL DEFAULT '' COMMENT '退款原因',
+  `audit_status` tinyint NOT NULL DEFAULT '0' COMMENT '审核状态：0 待审核 1 已通过 2 已驳回',
+  `apply_user_id` bigint NOT NULL DEFAULT '0' COMMENT '申请人账号主键',
+  `audit_user_id` bigint NOT NULL DEFAULT '0' COMMENT '审核人账号主键',
+  `audit_at` datetime DEFAULT NULL COMMENT '审核时间',
+  `audit_remark` varchar(255) NOT NULL DEFAULT '' COMMENT '审核备注（驳回原因）',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0 正常 1 已删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_refund_no` (`refund_no`),
+  KEY `idx_refund_order` (`order_id`),
+  KEY `idx_refund_store_status` (`store_id`,`audit_status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退款记录'
+
+=== DDL 后：SHOW CREATE TABLE shift_record ===
+*************************** 1. row ***************************
+       Table: shift_record
+Create Table: CREATE TABLE `shift_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `shift_no` varchar(32) NOT NULL COMMENT '班次号',
+  `store_id` bigint NOT NULL COMMENT '门店标识',
+  `cashier_id` bigint NOT NULL COMMENT '收银员账号主键',
+  `start_time` datetime NOT NULL COMMENT '班次开始时间',
+  `end_time` datetime DEFAULT NULL COMMENT '班次结束时间',
+  `cash_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '现金收款合计（元）',
+  `online_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '线上收款合计（元）',
+  `refund_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '退款合计（元）',
+  `discount_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '本班优惠合计（元）',
+  `order_count` int NOT NULL DEFAULT '0' COMMENT '本班订单数',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '班次状态：0 进行中 1 已交班',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0 正常 1 已删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_shift_no` (`shift_no`),
+  KEY `idx_shift_store_time` (`store_id`,`start_time`),
+  KEY `idx_shift_cashier` (`cashier_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='交班记录'
+
+=== DDL 后：DESC refund_item ===
+Field	Type	Null	Key	Default	Extra
+id	bigint	NO	PRI	NULL	auto_increment
+refund_id	bigint	NO	MUL	NULL	
+order_item_id	bigint	NO	MUL	NULL	
+store_id	bigint	NO		NULL	
+amount	decimal(10,2)	NO		NULL	
+created_at	datetime	NO		CURRENT_TIMESTAMP	DEFAULT_GENERATED
+updated_at	datetime	NO		CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+deleted	tinyint	NO		0	

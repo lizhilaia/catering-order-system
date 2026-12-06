@@ -1,0 +1,44 @@
+============ I-08 推送通道 dev 实测 ============
+时间 2026/12/4 11:43:05  后端 http://localhost:8080  端点 ws://localhost:8080/ws/push  门店 1
+店长 manager01 userId=2 storeId=1
+门店 1 现有空闲桌台 0 张：（无）
+新增实测桌台 I08A-85886
+新增实测桌台 I08B-85886
+新增后空闲桌台 2 张
+下单用菜品 扬州炒饭(id=1) 规格 小份(id=8)
+
+--- 1. 未 AUTH 的连接：服务端 5 秒内主动关闭 ---
+连接建立后 4987 ms 被关闭，code=1008 reason=AUTH_TIMEOUT
+
+--- 2. AUTH 失败分支：回执 accepted=false 后立即关闭 ---
+无效令牌: 回执 accepted=false reason=令牌无效 关闭 code=1008 reason=AUTH_FAILED
+访客令牌: 回执 accepted=false reason=访客令牌不可用于推送通道 关闭 code=1008 reason=AUTH_FAILED
+总部账号: 回执 accepted=false reason=总部账号本轮不支持推送订阅 关闭 code=1008 reason=AUTH_FAILED
+门店不一致: 回执 accepted=false reason=门店与账号不一致 关闭 code=1008 reason=AUTH_FAILED
+缺令牌: accepted=false reason=缺少令牌 关闭 code=1008
+
+--- 3. AUTH 成功 + 心跳双向 + 二次 AUTH / 非法 JSON ---
+AUTH 回执: {"type":"AUTH","storeId":1,"bizId":"2","timestamp":1796355792103,"accepted":true}
+心跳回执: {"type":"HEARTBEAT","storeId":1,"bizId":"9a270615-fd50-431c-9465-e3dd1a2d9a26","timestamp":1796355792160}
+二次 AUTH: 关闭 code=1008 reason=DUPLICATE_AUTH 新增消息 0 条
+非法 JSON: 关闭 code=1003 reason=BAD_MESSAGE
+
+--- 3b. 跨店对照会话：2 号店账号连接 ---
+2 号店账号 manager02 userId=5 storeId=2
+AUTH 回执: accepted=true storeId=2 bizId=5
+
+--- 4. 真实下单 → 本店会话收到 NEW_ORDER，他店会话收不到 ---
+下单成功 orderNo=S001202612040019 合计 15 桌台 I08A-85886(id=25)
+NEW_ORDER: {"type":"NEW_ORDER","storeId":1,"bizId":"S001202612040019","timestamp":1796355792846,"orderNo":"S001202612040019","tableNo":"I08A-85886","items":[{"dishName":"扬州炒饭","skuName":"小份","quantity":1,"amount":15}],"createdAt":"2026-12-04T11:43:12.820994"}
+2 号店会话（storeId=2）1.5 秒窗口内收到 NEW_ORDER 0 条，全部消息 ["AUTH"]
+
+--- 5. 无在线会话时下单仍成功（推送目标不存在，仅推送缺失） ---
+已关闭本脚本开过的 10 条连接，当前无在线会话
+无会话下单 orderNo=S001202612040020 合计 15 桌台 I08B-85886(id=26)
+说明：本阶段验证「推送目标不存在时下单不受影响」；「消息服务整体不可用」由契约测试 PushFailureIsolationTest 用抛异常桩覆盖。
+
+--- 6. 空闲 60 秒 → 服务端关闭并清理 ---
+后端日志 backend\target\i08-backend-final.log 起始字符偏移 5504
+空闲 64334 ms 后被关闭 code=1001 reason=IDLE_TIMEOUT
+日志新增片段 505 字符，含「推送分组已清空并关闭」: true
+（本阶段实际等待 64 秒）

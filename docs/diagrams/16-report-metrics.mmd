@@ -1,0 +1,64 @@
+%% 图名：16 报表指标口径与数据来源（I-15）
+%% 事实来源：
+%%   docs/README.md 7.23（指标口径表、门店口径差异、退款归期、时区、图表实现）
+%%   backend/.../service/ReportService.java（scope 解析、24 桶补零、净额 = 毛 − 退、92 天/TOP10/sort 常量）
+%%   backend/.../mapper/ReportMapper.java（聚合 SQL：订单/退款/时段/菜品/门店）
+%%   sql/schema.sql biz_order（pay_amount/discount_amount/settled_at）、payment_record（status=1）、
+%%     refund_record（audit_status 0/1/2）、order_item（status=3 已退）
+%%   docs/evidence/i15-report.md、i15-http-check.txt（三方核对与两条恒等式的实测）
+%% 生成日期：2026-12-05
+%% 实现状态：已实现（I-15）；待审核退款不扣净额；取消按 created_at 归集、不参与时段恒等式
+flowchart LR
+  subgraph SRC["数据来源"]
+    O["biz_order<br/>status ∈ 3,5<br/>settled_at ∈ 窗口"]
+    P["payment_record<br/>status=1"]
+    R["refund_record<br/>audit_status 0/1/2"]
+    I["order_item<br/>status ≠ 3"]
+    S["store<br/>全部门店清单"]
+  end
+
+  subgraph KPI["汇总指标"]
+    GROSS["毛营业额 = Σ pay_amount(S)"]
+    REF["退款额 = Σ amount(audit=1)"]
+    PEND["待审核退款 = Σ amount(audit=0)<br/>不扣净额"]
+    NET["净营业额 = 毛 − 退"]
+    CNT["订单量 = count(S)<br/>取消数 = count(status=4, created_at)"]
+    DISC["优惠合计 = Σ discount_amount(S)"]
+  end
+
+  subgraph CHART["图表数据"]
+    HOUR["时段 24 桶（按 settled_at 的小时）<br/>服务端补零 0–23"]
+    TOP["菜品 TOP 10（按 dish_id 聚合）<br/>名称取 MAX(dish_name) 快照"]
+    STORE["门店明细（LEFT JOIN store）<br/>零营业补 0"]
+  end
+
+  subgraph ID["两条恒等式（服务端成立，测试断言）"]
+    EQ1["Σ hours.revenue = grossRevenue（毛额）"]
+    EQ2["Σ hours.orderCount = orderCount"]
+    EQ3["grossRevenue = Σ payment.amount(status=1)"]
+    EQ4["netRevenue = grossRevenue − refundAmount"]
+  end
+
+  O --> GROSS
+  O --> CNT
+  O --> DISC
+  O --> HOUR
+  P -.三方核对.-> EQ3
+  R --> REF
+  R --> PEND
+  R -.待审核不扣.-> NET
+  GROSS --> NET
+  I --> TOP
+  S --> STORE
+  GROSS --> STORE
+  REF --> STORE
+  GROSS --> EQ1
+  HOUR --> EQ1
+  CNT --> EQ2
+  HOUR --> EQ2
+  GROSS --> EQ3
+  GROSS --> EQ4
+  REF --> EQ4
+
+  NOTE["归期口径：营业额/订单量/时段按 settled_at（结账）；取消按 created_at；<br/>退款按订单归属期（join 订单），与 I-14 交班按 audit_at 不同，二者不可直接相减"]
+  NET --- NOTE

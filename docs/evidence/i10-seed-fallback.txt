@@ -1,0 +1,13 @@
+PASS  超前 10 分钟的 since 被后端 4001 拒绝 — HTTP 400 code=4001 message=since 超前服务器时间，疑似把秒当毫秒
+PASS  初始游标已取到（正常路径） — cursor=1796384944000
+PASS  初始未降级 — seedUnavailable=false
+PASS  种子请求确实收到 400 — 400 响应 1 条
+PASS  种子失败后看板仍正常加载（页面与卡片都在） — page=true cards=44→44
+PASS  降级生效：cursor 保持 null — cursor=null
+PASS  降级标记置位 — seedUnavailable=true
+PASS  不误报补齐条数 — recoveredCount=null recovered 横幅=false
+截图：i10-06-seed-fallback.png（看板在种子 400 之后仍正常显示）
+PASS  偏差归零后重新取到游标、降级解除 — cursor=1796384944000 seedUnavailable=false
+
+检查项 9 条，失败 0 条
+结果 PASS

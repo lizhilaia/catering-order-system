@@ -1,0 +1,24 @@
+# I-07 双端类型检查原始输出（vue-tsc --noEmit）
+# 生成时间: 2026/12/4 10:20:09
+# 说明: 本文件由命令直出，未手工改写；EXIT 为 npm 进程退出码（0 = 通过）
+
+## frontend-admin
+# 命令: npm run type-check    （package.json 的 script 即 vue-tsc --noEmit）
+# 工作目录: C:/Users/abstract/Desktop/demo1/frontend-admin
+# 开始: 2026/12/4 10:20:09  结束: 2026/12/4 10:20:16
+# --- 原始输出 ---
+> frontend-admin@0.1.0 type-check
+> vue-tsc --noEmit
+# --- 输出结束 ---
+# EXIT=0
+
+## frontend-customer
+# 命令: npm run type-check    （package.json 的 script 即 vue-tsc --noEmit）
+# 工作目录: C:/Users/abstract/Desktop/demo1/frontend-customer
+# 开始: 2026/12/4 10:20:16  结束: 2026/12/4 10:20:19
+# --- 原始输出 ---
+> frontend-customer@0.1.0 type-check
+> vue-tsc --noEmit
+# --- 输出结束 ---
+# EXIT=0
+

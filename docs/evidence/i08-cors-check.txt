@@ -1,0 +1,30 @@
+I-08 验收后修正 · 来源白名单（cors.allowed-origin-patterns）配置化实测
+日期：2026-12-04
+端点：GET http://localhost:8080/api/health（带 Origin 请求头，跨域响应头由 WebConfig 的 CORS 配置给出）
+目的：证明白名单真的来自配置项，且可用环境变量覆盖而不改源码
+
+# 1) 默认配置（首次，application.yml 还是 YAML 列表写法）
+GET /api/health  Origin: http://localhost:5173      => HTTP 200  Access-Control-Allow-Origin: http://localhost:5173
+GET /api/health  Origin: http://192.168.1.10:5173   => HTTP 403  （白名单外，拒绝）
+
+# 2) 环境变量覆盖（CORS_ALLOWED_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*,http://192.168.1.10:*）
+GET /api/health  Origin: http://localhost:5173      => HTTP 200  Access-Control-Allow-Origin: http://localhost:5173
+GET /api/health  Origin: http://192.168.1.10:5173   => HTTP 200  Access-Control-Allow-Origin: http://192.168.1.10:5173
+GET /api/health  Origin: http://172.16.0.5:5173     => HTTP 403  （未在覆盖值里，仍拒绝）
+
+# 3) 恢复默认启动后复验（application.yml 已改成单行标量写法）
+GET /api/health  Origin: http://localhost:5173      => HTTP 200  Access-Control-Allow-Origin: http://localhost:5173
+GET /api/health  Origin: http://192.168.1.10:5173   => HTTP 403  （白名单外，拒绝）
+
+结论：
+- 默认只放行 http://localhost:* 与 http://127.0.0.1:*，局域网 IP 被拒（HTTP 403）。
+- 用环境变量追加 http://192.168.1.10:* 后立即放行，未追加的 172.16.0.5 仍被拒 —— 覆盖生效且不是无脑放开。
+- application.yml 必须写单行逗号分隔的标量：YAML 列表会生成 cors.allowed-origin-patterns[0]/[1] 索引属性，
+  而环境变量只能覆盖同名的标量 name，覆盖不掉索引项，写成列表时 CORS_ALLOWED_ORIGIN_PATTERNS 会失效。
+- 三次实测后服务端以默认配置运行（未保留覆盖值）。
+# 4) 最后一次源码落位后的复验（11:42:56 重启，跑 11:41 重编译的 classes）
+GET /api/health  Origin: http://localhost:5173      => HTTP 200  Access-Control-Allow-Origin: http://localhost:5173
+GET /api/health  Origin: http://192.168.1.10:5173   => HTTP 403  （白名单外，拒绝）
+
+说明：本节用于复核「11:41:12 那批 mtime 批量落位」之后的行为——重编译后 8 个 class 与落位前字节完全一致，
+重启后 CORS 仍按默认白名单工作，与前三节结论一致。

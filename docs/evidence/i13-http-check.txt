@@ -1,0 +1,38 @@
+
+=============== 1. 结算一单，准备小票数据 ===============
+PASS  现金结算：订单 3、桌台 4、支付记录 1 条 — order=3 table=4
+
+=============== 2. 小票内容与订单逐项一致 ===============
+PASS  门店与桌号 — store=一号店（演示店） table=I13A01
+PASS  订单编号一致 — receipt=S001202612040208 order=S001202612040208
+PASS  下单/结账/打印时间为服务端格式化字符串 — created=2026-12-04 22:47:45 settled=2026-12-04 22:47:45 printed=2026-12-04 22:47:45
+PASS  明细 1 行且菜名/规格/数量/单价/金额一致 — items=1 宫保鸡丁/微辣 x2
+PASS  首次访问 printCount=0（页脚显示第 1 次） — printCount=0
+PASS  合计/优惠/应收 = 订单落库值 — total=24 discount=0 pay=24
+
+=============== 3. 打印记录：第 1 次 / 重打第 2 次，均不动支付记录 ===============
+PASS  支付方式取 status=1（现金）、收银员取结算操作人 — method=3/现金 cashier=李收银
+PASS  首次打印：printCount=1、action=打印小票、detail 含第1次与应收 — count=1 action=打印小票 detail=订单 S001202612040208 第1次打印 结果=PRINTED 明细1行 合计=24.00 优惠=0.00 应收=24.00
+PASS  首次打印前后支付记录与订单状态不变 — paid=1 status=3
+PASS  重打：printCount=2、action=重打小票、detail 含第2次与 BLOCKED — count=2 action=重打小票
+PASS  重打后支付记录仍 1 条、金额不变、订单仍 3 — paid=1 amount=24 status=3
+PASS  日志后 printCount 递增为 2 — printCount=2
+=============== 4. 未结账订单拒绝打印（4004）===============
+
+PASS  未结账打印被拒 4004，message 带「制作中」且 data=null — http=400 code=4004 message=订单当前为「制作中」，不允许打印小票
+PASS  未结账写打印日志同样 4004 — code=4004
+=============== 5. 权限与门店口径 ===============
+
+PASS  无令牌 401 — http=401
+PASS  总部 403 — http=403
+PASS  总部 + storeId 先 4001（不写成 403） — http=400 code=4001
+PASS  storeId 参数 4001 — code=4001
+PASS  X-Store-Id 头 4001 — code=4001
+PASS  他店账号访问本店订单 403 — http=403 code=403
+
+PASS  不存在订单 404 — http=404
+=============== 6. last-settled 补打入口 ===============
+PASS  last-settled 取本桌最近已结账订单，只返回 3 个定位字段 — orderId=231 keys=orderId,orderNo,settledAt
+PASS  未结账桌台 last-settled 404 — http=404
+PASS  他店桌台 last-settled 403 — table=3 http=403
+PASS  last-settled 带 storeId 4001 — code=4001

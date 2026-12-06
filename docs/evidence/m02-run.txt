@@ -1,0 +1,237 @@
+﻿============ M-02 员工账号管理实测 ============
+时间 2026/12/4 16:57:29  阶段 http + browser
+后端 http://localhost:8080  管理端 http://localhost:5173
+  ✔ 三种角色登录 — admin/manager01/cashier01
+
+=============== 1. HTTP 契约检查 ===============
+node : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 94
++ ... ing]::UTF8; node docs\evidence\scripts\m02-account-check.mjs 2>&1 | O ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+已清理上一轮 m02dev_ 前缀账号（演示账号 admin / manager01 / cashier01 / manager_off / manager02 全程只读，本脚本不对其写库）
+
+--- 1.1 列表：门店口径与权限 ---
+总部缺 storeId: HTTP 400 code=4001 message=总部调用须指定门店 storeId
+  ✔ 总部缺 storeId → 4001 — code 4001
+storeId=0: total=1 角色集合=HQ_ADMIN
+  ✔ storeId=0 只返回总部账号 — total=1 全为 HQ_ADMIN
+storeId=1: total=3 本页=3
+行字段: createdAt,id,phone,realName,roleCode,roleName,status,statusLabel,storeId,storeName,updatedAt,username
+首行: {"id":4,"username":"manager_off","realName":"王停用","phone":"13800000004","roleCode":"MANAGER","roleName":"店长","storeId":1,"storeName":"一号店（演示店）","status":0,"statusLabel":"停用","createdAt":"2026-12-03T15:38:41","updatedAt":"2026-12-03T15:38:41"}
+  ✔ 列表响应不含 password — 无 password 字段
+  ✔ 列表带 roleName/storeName/statusLabel — roleName=店长 storeName=一号店（演示店） statusLabel=停用
+  ✔ 列表默认每页 20 — pageSize=20 pageNum=1
+店长不传 storeId: total=3 门店集合=1
+  ✔ 店长只见本店（无他店行） — 门店集合 1
+店长传 storeId=2: HTTP 403 code=403
+  ✔ 店长传他店 → 403 — HTTP 403
+收银员: HTTP 403 code=403 message=无权限执行该操作
+  ✔ 收银员无 account:manage → 403 — HTTP 403
+无令牌: HTTP 401 code=401
+  ✔ 无令牌 → 401 — HTTP 401
+
+--- 1.2 列表：参数边界 ---
+pageSize=101: HTTP 400 code=4001 message=每页条数允许 1–100
+  ✔ 参数边界 pageSize=101 → 4001 — code 4001
+pageNum=0: HTTP 400 code=4001 message=页码至少为 1
+  ✔ 参数边界 pageNum=0 → 4001 — code 4001
+status=2: HTTP 400 code=4001 message=状态只能是 0（停用）或 1（启用）
+  ✔ 参数边界 status=2 → 4001 — code 4001
+roleCode=BOSS: HTTP 400 code=4001 message=角色筛选值非法，允许 HQ_ADMIN / MANAGER / CASHIER
+  ✔ 参数边界 roleCode=BOSS → 4001 — code 4001
+
+--- 1.3 新增：校验与越级 ---
+新增 m02dev_cashier: HTTP 200 code=0 id=8 响应含 password=false
+  ✔ 总部跨店新增收银员成功 — id=8 storeId=1
+  ✔ 新增响应不含 password — raw 出现 password 字段: false
+用户名重复: HTTP 400 code=4001 message=用户名已存在：m02dev_cashier
+  ✔ 用户名重复 → 4001 — code 4001
+弱口令（纯字母）: HTTP 400 code=4001 message=password：密码须同时包含字母与数字
+  ✔ 密码不合规 → 4001 — code 4001
+总部建 HQ_ADMIN: HTTP 403 code=403 message=无权创建或修改总部账号
+  ✔ 总部建 HQ_ADMIN → 403 — code 403
+店长建 MANAGER: HTTP 403 code=403 message=店长只能创建或调整为收银员账号
+  ✔ 店长建 MANAGER → 403 — code 403
+店长建收银员: HTTP 200 code=0 id=9
+  ✔ 店长建本店收银员成功 — id=9
+
+--- 1.4 修改：不可改字段、跨店、操作自己、最后一名店长 ---
+mysql: [Warning] Using a password on the command line interface can be insecure.
+改姓名（请求体带 username/storeId）: HTTP 200 code=0 库内=m02dev_cashier|1|M02 改名后
+  ✔ username 与 storeId 不可改 — 库内 m02dev_cashier/1
+  ✔ 姓名已更新 — realName=M02 改名后
+mysql: [Warning] Using a password on the command line interface can be insecure.
+店长改他店账号: HTTP 403 code=403
+  ✔ 店长改他店账号 → 403 — code 403
+（对照）店长改本店账号: HTTP 200 code=0
+mysql: [Warning] Using a password on the command line interface can be insecure.
+停用自己（admin 停 admin）: HTTP 403 code=403 message=不能停用自己的账号
+  ✔ 停用自己 → 403 — code 403
+mysql: [Warning] Using a password on the command line interface can be insecure.
+mysql: [Warning] Using a password on the command line interface can be insecure.
+停用 1 号店唯一店长 manager01: HTTP 400 code=4001 message=该门店至少需要保留一名启用中的店长，不能停用或降级最后一名店长
+manager01 只读靶子：status=1 phone=13800000002（请求被 4001 拒绝，未写库）
+  ✔ 停用最后一名店长 → 4001 — code 4001
+  ✔ 最后一名店长未被停用且资料未变 — status=1 phone=13800000002
+mysql: [Warning] Using a password on the command line interface can be insecure.
+自建门店 6 的唯一店长: HTTP 200 code=0 id=10
+  ✔ 自建门店唯一店长创建成功 — store=6 id=10
+停用自建门店唯一店长: HTTP 400 code=4001
+  ✔ 自建门店唯一店长不可停用 → 4001 — code 4001
+（不误伤）只改自建唯一店长的姓名: HTTP 200 code=0
+  ✔ 只改姓名不受最后店长规则影响 — code 0
+
+--- 1.5 停用即时生效 / 启用 / 重置密码 ---
+停用前 /me: HTTP 200
+停用 m02dev_cashier: code=0；旧令牌 /me: HTTP 401
+  ✔ 停用后台状态为「停用」 — statusLabel=停用
+  ✔ 停用后旧令牌 → 401 — HTTP 401
+停用后登录: HTTP 400 code=4005 message=账号或密码错误
+  ✔ 停用后不能登录 → 4005 — code 4005
+启用后: code=0；重新登录 HTTP 200
+  ✔ 启用后可再次登录 — HTTP 200
+重置密码: HTTP 200 code=0 响应含明文=false data=null
+  ✔ 重置密码响应不含明文 — raw 含新密码: false
+旧密码登录: code=4005；新密码登录: HTTP 200
+  ✔ 重置后旧密码失效 → 4005 — code 4005
+  ✔ 重置后新密码可登录 — HTTP 200
+
+--- 1.6 404 与 4005 文案 ---
+不存在的 id: HTTP 404 code=404 message=账号不存在
+  ✔ 账号 id 不存在 → 404 — code 404
+账号不存在: code=4005 message=账号或密码错误
+密码错误:   code=4005 message=账号或密码错误
+账号停用:   code=4005 message=账号或密码错误
+  ✔ 4005 三种情况文案一致 — 账号或密码错误 / 账号或密码错误 / 账号或密码错误
+
+--- 1.7 操作日志与口令存储 ---
+mysql: [Warning] Using a password on the command line interface can be insecure.
+该账号操作日志 5 条：
+  新增账号|账号 m02dev_cashier（CASHIER，门店 1）
+  修改账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 1→1）
+  停用账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 1→0）
+  启用账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 0→1）
+  重置密码|账号 m02dev_cashier
+  ✔ 操作日志覆盖五种动作 — 新增账号/修改账号/停用账号/启用账号/重置密码
+  ✔ 操作日志不含明文/哈希 — 无明文、无 $2a$
+mysql: [Warning] Using a password on the command line interface can be insecure.
+库内口令前缀: $2a$10$（长度 60）
+  ✔ 口令以 BCrypt 落库 — $2a$10$…
+
+=============== 2. 浏览器实测（Edge headless + CDP）===============
+账号列表已渲染，本页 5 行
+  ✔ 列表页渲染成功 — 本页 5 行
+截图：m02-01-list.png
+
+--- 2.1 新增抽屉 ---
+抽屉标题：新增员工账号
+截图：m02-02-create.png
+  ✔ 新增抽屉打开且标题正确 — 新增员工账号
+空表单提交后校验提示 3 条
+  ✔ 空表单提交被校验拦下 — 错误提示 3 条
+截图：m02-03-form-invalid.png
+
+--- 2.2 编辑抽屉 ---
+编辑抽屉：编辑账号 m02dev_cashier；用户名输入框 disabled=true
+  ✔ 编辑时用户名只读 — disabled=true
+截图：m02-04-edit.png
+
+--- 2.3 停用确认 ---
+确认文案：确认停用账号「m02dev_cashier」？停用后该账号已登录的会话下一次请求即失效。
+  ✔ 停用前有二次确认 — true
+截图：m02-05-disable-confirm.png
+
+--- 2.4 停用最后一名店长（应被拒） ---
+错误提示：该门店至少需要保留一名启用中的店长，不能停用或降级最后一名店长
+  ✔ 停用最后一名店长被前端明确提示 — 该门店至少需要保留一名启用中的店长，不能停用或降级最后一名店长
+截图：m02-06-last-manager-blocked.png
+
+--- 2.5 重置密码 ---
+截图：m02-07-reset-password.png
+  ✔ 重置密码弹窗打开 — reset-dialog 可见
+
+--- 2.6 三种角色菜单差异（决策 B 的增量证明） ---
+admin 菜单（9 项）：管理后台 / 门店管理 / 桌台管理 / 分类管理 / 菜品管理 / 订单管理 / 员工账号 / 收银台 / 后厨看板
+截图：m02-08-menu-admin.png
+manager 菜单（8 项）：管理后台 / 桌台管理 / 分类管理 / 菜品管理 / 订单管理 / 员工账号 / 收银台 / 后厨看板
+截图：m02-08-menu-manager.png
+cashier 菜单（4 项）：分类管理 / 菜品管理 / 订单管理 / 收银台
+截图：m02-08-menu-cashier.png
+admin: 旧规则 9 项 → 新规则 9 项，增量=[无]
+  ✔ admin 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 9 项 / 推算 9 项
+  ✔ admin 菜单没有任何增量 — 增量=[]
+manager: 旧规则 7 项 → 新规则 8 项，增量=[员工账号]
+  ✔ manager 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 8 项 / 推算 8 项
+  ✔ 店长菜单增量只有「员工账号」一项 — 增量=[员工账号]
+cashier: 旧规则 4 项 → 新规则 4 项，增量=[无]
+  ✔ cashier 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 4 项 / 推算 4 项
+  ✔ cashier 菜单没有任何增量 — 增量=[]
+  ✔ 收银员看不到「员工账号」菜单 — cashier 菜单：分类管理 / 菜品管理 / 订单管理 / 收银台
+  ✔ 店长能看到「员工账号」菜单 — manager 菜单：管理后台 / 桌台管理 / 分类管理 / 菜品管理 / 订单管理 / 员工账号 / 收银台 / 后厨看板
+
+---------------- 实测汇总 ----------------
+PASS  三种角色登录 — admin/manager01/cashier01
+PASS  总部缺 storeId → 4001 — code 4001
+PASS  storeId=0 只返回总部账号 — total=1 全为 HQ_ADMIN
+PASS  列表响应不含 password — 无 password 字段
+PASS  列表带 roleName/storeName/statusLabel — roleName=店长 storeName=一号店（演示店） statusLabel=停用
+PASS  列表默认每页 20 — pageSize=20 pageNum=1
+PASS  店长只见本店（无他店行） — 门店集合 1
+PASS  店长传他店 → 403 — HTTP 403
+PASS  收银员无 account:manage → 403 — HTTP 403
+PASS  无令牌 → 401 — HTTP 401
+PASS  参数边界 pageSize=101 → 4001 — code 4001
+PASS  参数边界 pageNum=0 → 4001 — code 4001
+PASS  参数边界 status=2 → 4001 — code 4001
+PASS  参数边界 roleCode=BOSS → 4001 — code 4001
+PASS  总部跨店新增收银员成功 — id=8 storeId=1
+PASS  新增响应不含 password — raw 出现 password 字段: false
+PASS  用户名重复 → 4001 — code 4001
+PASS  密码不合规 → 4001 — code 4001
+PASS  总部建 HQ_ADMIN → 403 — code 403
+PASS  店长建 MANAGER → 403 — code 403
+PASS  店长建本店收银员成功 — id=9
+PASS  username 与 storeId 不可改 — 库内 m02dev_cashier/1
+PASS  姓名已更新 — realName=M02 改名后
+PASS  店长改他店账号 → 403 — code 403
+PASS  停用自己 → 403 — code 403
+PASS  停用最后一名店长 → 4001 — code 4001
+PASS  最后一名店长未被停用且资料未变 — status=1 phone=13800000002
+PASS  自建门店唯一店长创建成功 — store=6 id=10
+PASS  自建门店唯一店长不可停用 → 4001 — code 4001
+PASS  只改姓名不受最后店长规则影响 — code 0
+PASS  停用后台状态为「停用」 — statusLabel=停用
+PASS  停用后旧令牌 → 401 — HTTP 401
+PASS  停用后不能登录 → 4005 — code 4005
+PASS  启用后可再次登录 — HTTP 200
+PASS  重置密码响应不含明文 — raw 含新密码: false
+PASS  重置后旧密码失效 → 4005 — code 4005
+PASS  重置后新密码可登录 — HTTP 200
+PASS  账号 id 不存在 → 404 — code 404
+PASS  4005 三种情况文案一致 — 账号或密码错误 / 账号或密码错误 / 账号或密码错误
+PASS  操作日志覆盖五种动作 — 新增账号/修改账号/停用账号/启用账号/重置密码
+PASS  操作日志不含明文/哈希 — 无明文、无 $2a$
+PASS  口令以 BCrypt 落库 — $2a$10$…
+PASS  列表页渲染成功 — 本页 5 行
+PASS  新增抽屉打开且标题正确 — 新增员工账号
+PASS  空表单提交被校验拦下 — 错误提示 3 条
+PASS  编辑时用户名只读 — disabled=true
+PASS  停用前有二次确认 — true
+PASS  停用最后一名店长被前端明确提示 — 该门店至少需要保留一名启用中的店长，不能停用或降级最后一名店长
+PASS  重置密码弹窗打开 — reset-dialog 可见
+PASS  admin 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 9 项 / 推算 9 项
+PASS  admin 菜单没有任何增量 — 增量=[]
+PASS  manager 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 8 项 / 推算 8 项
+PASS  店长菜单增量只有「员工账号」一项 — 增量=[员工账号]
+PASS  cashier 菜单与「等级判定」推算一致（DOM = 新规则） — DOM 4 项 / 推算 4 项
+PASS  cashier 菜单没有任何增量 — 增量=[]
+PASS  收银员看不到「员工账号」菜单 — cashier 菜单：分类管理 / 菜品管理 / 订单管理 / 收银台
+PASS  店长能看到「员工账号」菜单 — manager 菜单：管理后台 / 桌台管理 / 分类管理 / 菜品管理 / 订单管理 / 员工账号 / 收银台 / 后厨看板
+
+检查项 57 条，失败 0 条
+HTTP 明细 C:\Users\abstract\Desktop\demo1\docs\evidence\m02-http-check.txt
+截图目录 C:\Users\abstract\Desktop\demo1\docs\evidence\shots-m02
+结果 PASS

@@ -1,0 +1,69 @@
+%% 图名：08 断线重连与增量补齐时序（I-10）
+%% 事实来源：
+%%   docs/task-book/doc1.txt 6.4 断线重连与消息补偿 L337-342（心跳 30s、两次无响应判断线、断线重连后补偿）
+%%   docs/task-book/doc1.txt 3.2 K-07 断线重连 L125-132
+%%   docs/README.md 7.15（I-08 冻结契约：AUTH 5s / 心跳 30s / 判死 60s / 退避 1-2-4-8-16-30 / 关闭码）
+%%   docs/README.md 7.16（I-09 看板与连接状态条）、7.18（I-10 增量接口与游标，本轮新增）
+%%   backend/src/main/java/com/catering/service/KdsOrderService.java（incremental：serverTime 与 10 秒回退窗口）
+%%   frontend-admin/src/ws/pushClient.ts（firstConnect 标记、lastOrderMessageAt）、src/stores/kds.ts（mergeOrders）
+%%   docs/evidence/i10-ws-check.txt、docs/evidence/i10-browser.txt（本轮真实输出）
+%% 生成日期：2026-12-04
+%% 实现状态：实线全部已实现（I-10 验收：140 条契约测试 + 35 项 dev 实测 0 失败）
+%% 说明：本图只画推送通道与增量补齐；顾客端进度页仍走 I-07 的 5 秒轮询，不接 WS（未在此图）
+
+sequenceDiagram
+    autonumber
+    participant Page as KDS页面
+    participant Push as PushClient
+    participant Ws as 服务端推送通道
+    participant Api as 后端子厨接口
+    participant Db as MySQL订单表
+
+    Note over Page,Db: 首次进入（无游标）
+    Page->>Api: GET /api/kds/order/list（整表）
+    Api->>Db: 本店活动订单查询
+    Db-->>Api: 订单列表
+    Api-->>Page: 渲染看板
+    Page->>Api: GET /api/kds/order/incremental?since=本地毫秒（只为拿游标种子）
+    Api-->>Page: serverTime（取整到秒）→ cursor
+    Page->>Push: connect()
+    Push->>Ws: WebSocket 握手（不带令牌）
+    Push->>Ws: AUTH（token + storeId）
+    Ws-->>Push: AUTH accepted=true
+    Push-->>Page: onStateChange connected firstConnect=true
+    Note over Page: 首次连接不再拉数据（start 已整表）
+
+    Note over Page,Db: 在线期间
+    Ws-->>Push: NEW_ORDER
+    Push-->>Page: onMessage NEW_ORDER
+    Page->>Api: 300ms 防抖后 incremental?since=cursor
+    Api->>Db: updated_at >= cursor 减 10 秒
+    Db-->>Api: 变更订单（全部状态 0 到 5）
+    Api-->>Page: serverTime + hasMore + orders
+    Page->>Page: 按 orderNo upsert，终态移除，重排 created_at 降序
+    Page->>Page: cursor = serverTime
+
+    Note over Page,Ws: 断网（WS 断，HTTP 也可能不可用）
+    Push--xWs: 心跳无回包
+    Push->>Push: 连续两次无回包（60 秒）判断线
+    Push-->>Page: onStateChange disconnected
+    Page->>Page: 状态条变红，显示退避重连提示
+    Push->>Push: 退避 1 2 4 8 16 30 秒
+
+    Note over Page,Db: 重连成功
+    Push->>Ws: 重新握手 + AUTH
+    Ws-->>Push: AUTH accepted=true
+    Push-->>Page: onStateChange connected firstConnect=false
+    Page->>Api: incremental?since=cursor
+    Api->>Db: updated_at >= cursor 减 10 秒（宁可重复不可漏）
+    Db-->>Api: 断网期间新增与状态变化的订单
+    Api-->>Page: serverTime + hasMore + orders
+    alt hasMore 为 true（超过 200 条）
+        Page->>Api: GET /api/kds/order/list（整表兜底）
+        Page->>Page: 提示「增量超限，已整表刷新」
+    else 正常
+        Page->>Page: 逐单按 orderNo 合并，只统计值变化
+        Page->>Page: cursor = serverTime
+        Page->>Page: 提示「已补齐 N 单」
+    end
+    Page->>Page: 清空操作失败提示，可重试接单与出餐

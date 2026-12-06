@@ -1,0 +1,91 @@
+%% 图名：01 系统架构图（四端 + Spring Boot 单体 + 数据层 + 长连接通道，I-16 现状版）
+%% 事实来源：
+%%   docs/README.md 2 目录结构、5.1 管理端三视图、5.2 顾客端、7.8 权限点、7.10 Redis 键族、
+%%     7.15 推送通道、7.18 断线补偿、7.19 POS 桌台、7.20 开单结算、7.21 小票、7.22 退款交班、7.23 报表
+%%   sql/schema.sql：14 张表（含 refund_item）
+%%   backend：AuthenticationFilter / StoreScopeInterceptor / GuestScopeInterceptor / PushWebSocketHandler /
+%%     SessionManager / PushHeartbeatSweeper / PosOrderService / PosRefundService / PosShiftService /
+%%     ReportService / ReportMapper
+%% 生成日期：2026-12-05（I-16 重画）
+%% 实现状态：实线 = 已实现；无设计态节点。顾客端为 5 秒轮询（未接推送），其余三端接 WebSocket。
+flowchart TB
+  subgraph CLIENT["四端（2 个前端工程承载）"]
+    C1["顾客端 UniApp（H5 / 微信小程序）<br/>扫码进店 · 菜单 · 购物车 · 下单 · 进度（5 秒轮询）"]
+    C2["管理后台 admin 视图（Vue3 + Element Plus）<br/>门店 · 桌台 · 菜品 · 账号 · 订单 · 统计报表"]
+    C3["后厨看板 kds 视图<br/>接单 · 出餐 · 筛选 · 提示音 · 断线补齐"]
+    C4["收银端 pos 视图<br/>桌台总览 · 开单 · 改单 · 结算 · 小票 · 退款 · 交班"]
+  end
+
+  subgraph ENTRY["接入层（单体 Spring Boot，无独立网关）"]
+    V1["Vite dev proxy（开发期）<br/>/api → 8080 · /ws → 8080（ws: true）"]
+    F1["AuthenticationFilter<br/>默认拒绝 + PUBLIC_ENDPOINTS 白名单"]
+    F2["StoreScopeInterceptor<br/>角色等级判权 · 越店 403 · 门店参数口径"]
+    F3["GuestScopeInterceptor<br/>访客令牌只能访问 /api/customer/**"]
+  end
+
+  subgraph API["接口层 controller"]
+    A1["顾客端：GuestToken / CustomerDish / CustomerOrder"]
+    A2["管理端：Store / DiningTable / Dish / DishCategory / Upload / Order<br/>/api/admin/report/summary"]
+    A3["后厨：KdsOrder（list / incremental / accept / ready）"]
+    A4["收银：PosTable（list / open / clear）"]
+    A5["收银：PosOrder（menu / open / items / settle / pay mock）"]
+    A6["收银：PosReceipt（receipt / log / last-settled）"]
+    A7["收银：PosRefund（apply / audit / cancel / list）· PosShift（open / close / report / print-log）"]
+    A8["公开与通用：Auth / Health / Swagger（springdoc）"]
+  end
+
+  subgraph SVC["业务层 service"]
+    S1["CustomerDishService + DishCacheService<br/>分类/菜品缓存与降级"]
+    S2["CustomerOrderService + OrderService<br/>幂等 · 桌台锁 · 库存预扣 · 事务核心"]
+    S3["StockPreDeductService + DishSkuMapper<br/>Redis 预扣 + DB 条件扣减 / 回补"]
+    S4["KdsOrderService<br/>0→1→2 条件更新 · 增量拉取"]
+    S5["PosTableService<br/>桌台状态 0/1 与 2→3→4 聚合"]
+    S6["PosDiscountPolicy + PosOrderService<br/>折扣 · 赠送 · 抹零 · 模拟支付"]
+    S7["PosReceiptService<br/>小票组装 · 打印日志 · printCount"]
+    S8["PosRefundService + RefundPolicy<br/>阈值 · 审核 · refund_item 回补 · 取消"]
+    S9["PosShiftService<br/>开班唯一 · 汇总 · 独立核对"]
+    S10["ReportService + ReportMapper<br/>毛额 · 净额 · 退款 · 时段 · 排行 · 门店"]
+    S11["PushService + OperationLogService<br/>提交后推送 · 关键操作日志"]
+  end
+
+  subgraph PUSH["长连接通道 GET /ws/push（I-08 冻结参数）"]
+    P1["PushWebSocketHandler<br/>AUTH 5 秒超时 · 心跳立即回包"]
+    P2["SessionManager<br/>按账号门店分组 · 单线程有界队列 1000"]
+    P3["PushHeartbeatSweeper<br/>每 10 秒扫描 · 60 秒判死"]
+  end
+
+  subgraph DATA["数据层"]
+    D1[("MySQL 8.0 catering_order_dev<br/>14 张表 · 无物理外键")]
+    D2[("Redis 7<br/>菜品四类视图键 · 库存预扣键<br/>桌台锁 · 订单号序列")]
+  end
+
+  C1 -->|"HTTP /api/customer/**"| V1
+  C2 -->|"HTTP /api/admin/**"| V1
+  C3 -->|"HTTP /api/kds/** + WS"| V1
+  C4 -->|"HTTP /api/pos/** + WS"| V1
+  V1 --> F1
+  F1 --> F2
+  F1 --> F3
+  F2 --> API
+  F3 --> API
+  API --> SVC
+  S2 --> S3
+  S4 --> S11
+  S6 --> S7
+  S8 --> S3
+  S9 --> S11
+  S10 --> D1
+  S11 --> P2
+  P1 --> P2
+  P3 --> P2
+  P2 -->|"NEW_ORDER / ORDER_STATUS / TABLE_STATUS / ORDER_CANCEL"| C3
+  P2 -->|"同六类消息"| C4
+  SVC --> D1
+  SVC --> D2
+  C1 -.->|"5 秒轮询 GET /api/customer/order/{orderNo}（未接推送）"| A1
+
+  L1["图例：实线 = 已实现；虚线 = 顾客端轮询（唯一非推送路径）"]
+  classDef done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef note fill:#f5f5f5,stroke:#9e9e9e,color:#424242
+  class C1,C2,C3,C4,V1,F1,F2,F3,A1,A2,A3,A4,A5,A6,A7,A8,S1,S2,S3,S4,S5,S6,S7,S8,S9,S10,S11,P1,P2,P3,D1,D2 done
+  class L1 note

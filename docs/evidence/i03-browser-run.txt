@@ -1,0 +1,20 @@
+HQ landing = http://localhost:5173/admin
+HQ 门店行数 = 2
+HQ 门店切换器 = 1
+HQ 新增门店按钮 = 1
+新增后门店行数 = 3
+切换器含 E2E新增店 = true
+桌台行数 = 2
+图例 = 状态图例： 空闲 已开台 已下单 待结账 待清台
+各桌台状态 = 空闲,空闲
+二维码内容 = 桌台 A01 二维码内容 pages/menu?storeId=1&tableId=1&sig=TZs7JadixrgAmSSEadf6QvU5DQkyxQgYeTRAJEXZiG0 知道了
+二维码含 sig = true
+新增桌台后行数 = 3
+新增桌台行 = Z4357 大厅 4 空闲 二维码 修改 删除
+MANAGER landing = http://localhost:5173/admin
+店长门店行数 = 1
+店长门店切换器（应 0）= 0
+店长新增门店按钮（应 0）= 0
+店长桌台页切换器（应 0）= 0
+店长可见状态 = 空闲,空闲,空闲
+店长 API：跨店详情=403 列表total=1 size=1 新增=403

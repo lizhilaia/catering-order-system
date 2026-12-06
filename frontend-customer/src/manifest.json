@@ -1,0 +1,28 @@
+{
+  "name": "扫码点餐",
+  "appid": "",
+  "description": "连锁餐饮顾客端（扫码点餐）",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "app-plus": {
+    "usingComponents": true,
+    "compilerVersion": 3
+  },
+  "h5": {
+    "title": "扫码点餐",
+    "router": {
+      "mode": "hash"
+    }
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  },
+  "vueVersion": "3"
+}

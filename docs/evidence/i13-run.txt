@@ -1,0 +1,59 @@
+I-13 小票 dev 实测  开始=2026-12-04T14:47:44.285Z  store=1
+[准备] 桌台 I13A01,I13A02,I13B01；菜品 宫保鸡丁/微辣 单价 12；门店 一号店（演示店）；收银员 李收银
+
+=============== dev 现场（实测后，未清理）===============
+I13A01	4
+I13A02	2
+I13B01	4
+S001202612040208	3	24.00	1
+S001202612040210	1	12.00	1
+S001202612040208	I13A01	3	24.00	0.00	24.00
+S001202612040209	I13A02	1	12.00	0.00	12.00
+S001202612040210	I13B01	3	12.00	0.00	12.00
+[说明] 只清理/创建 I13% 桌台与订单；I-10/I-11/I-12 现场未动。
+
+=============== 汇总：39/39 通过，失败 0 ===============
+打印小票	231	订单 S001202612040208 第1次打印 结果=PRINTED 明细1行 合计=24.00 优惠=0.00 应收=24.00
+重打小票	231	订单 S001202612040208 第2次打印 结果=BLOCKED 明细1行 合计=24.00 优惠=0.00 应收=24.00
+打印小票	233	订单 S001202612040210 第1次打印 结果=PRINTED 明细1行 合计=12.00 优惠=0.00 应收=12.00
+重打小票	233	订单 S001202612040210 第2次打印 结果=BLOCKED 明细1行 合计=12.00 优惠=0.00 应收=12.00
+重打小票	233	订单 S001202612040210 第3次打印 结果=BLOCKED 明细1行 合计=12.00 优惠=0.00 应收=12.00
+PASS  现金结算：订单 3、桌台 4、支付记录 1 条 — order=3 table=4
+PASS  门店与桌号 — store=一号店（演示店） table=I13A01
+PASS  订单编号一致 — receipt=S001202612040208 order=S001202612040208
+PASS  下单/结账/打印时间为服务端格式化字符串 — created=2026-12-04 22:47:45 settled=2026-12-04 22:47:45 printed=2026-12-04 22:47:45
+PASS  明细 1 行且菜名/规格/数量/单价/金额一致 — items=1 宫保鸡丁/微辣 x2
+PASS  支付方式取 status=1（现金）、收银员取结算操作人 — method=3/现金 cashier=李收银
+PASS  首次访问 printCount=0（页脚显示第 1 次） — printCount=0
+PASS  首次打印：printCount=1、action=打印小票、detail 含第1次与应收 — count=1 action=打印小票 detail=订单 S001202612040208 第1次打印 结果=PRINTED 明细1行 合计=24.00 优惠=0.00 应收=24.00
+PASS  重打后支付记录仍 1 条、金额不变、订单仍 3 — paid=1 amount=24 status=3
+PASS  重打：printCount=2、action=重打小票、detail 含第2次与 BLOCKED — count=2 action=重打小票
+PASS  日志后 printCount 递增为 2 — printCount=2
+PASS  合计/优惠/应收 = 订单落库值 — total=24 discount=0 pay=24
+PASS  未结账打印被拒 4004，message 带「制作中」且 data=null — http=400 code=4004 message=订单当前为「制作中」，不允许打印小票
+PASS  首次打印前后支付记录与订单状态不变 — paid=1 status=3
+PASS  未结账写打印日志同样 4004 — code=4004
+PASS  总部 + storeId 先 4001（不写成 403） — http=400 code=4001
+PASS  总部 403 — http=403
+PASS  无令牌 401 — http=401
+PASS  storeId 参数 4001 — code=4001
+PASS  他店账号访问本店订单 403 — http=403 code=403
+PASS  不存在订单 404 — http=404
+PASS  X-Store-Id 头 4001 — code=4001
+PASS  他店桌台 last-settled 403 — table=3 http=403
+PASS  last-settled 取本桌最近已结账订单，只返回 3 个定位字段 — orderId=231 keys=orderId,orderNo,settledAt
+PASS  未结账桌台 last-settled 404 — http=404
+PASS  微信结算后进入小票页（auto 参数已被消费） — url=/pos/receipt/233
+PASS  DOM 门店/桌号/订单号一致 — store=一号店（演示店） table=I13B01 order=S001202612040210
+PASS  轮询 + 演示入口双路径只自动打印一次（日志恰好 1 条） — logs=1 paid=1
+PASS  DOM 下单/结账时间与接口一致 — created=2026-12-04 22:47:46 settled=2026-12-04 22:47:47
+PASS  页脚首次为「第 1 次打印」且时间为服务端格式 — seq=第 1 次打印 printedAt=2026-12-04 22:47:47
+PASS  DOM 支付方式与收银员一致 — method=微信（模拟支付） cashier=李收银
+PASS  小票为 58mm 宽、页面无横向滚动、打印按钮 ≥48px — sheet=219 scroll=1009/1024 btn=48
+PASS  last-settled 带 storeId 4001 — code=4001
+PASS  DOM 合计/优惠/应收一致 — total=¥12.00 discount=-¥0.00 pay=¥12.00
+PASS  重打后日志 2 条、支付记录仍 1 条、订单仍 3、桌台 4 — logs=2 paid=1 order=3 table=4
+PASS  BLOCKED 有提示且写日志（detail 含 结果=BLOCKED） — logs=3 detail=订单 S001202612040210 第3次打印 结果=BLOCKED 明细1行 合计=12.00 优惠=0.00 应收=12.00
+PASS  重打后页脚刷新为「第 2 次打印」 — seq=第 2 次打印
+PASS  print 媒体下按钮/导航隐藏、小票可见 — header=hidden sheet=visible
+PASS  总览补打入口直达小票页且不自动打印（日志仍 3 条） — url=/pos/receipt/233 logs=3->3

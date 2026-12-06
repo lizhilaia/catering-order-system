@@ -1,0 +1,62 @@
+
+=============== 1. HTTP 契约检查 ===============
+已清理上一轮 m02dev_ 前缀账号（演示账号 admin / manager01 / cashier01 / manager_off / manager02 全程只读，本脚本不对其写库）
+
+--- 1.1 列表：门店口径与权限 ---
+总部缺 storeId: HTTP 400 code=4001 message=总部调用须指定门店 storeId
+storeId=0: total=1 角色集合=HQ_ADMIN
+storeId=1: total=3 本页=3
+行字段: createdAt,id,phone,realName,roleCode,roleName,status,statusLabel,storeId,storeName,updatedAt,username
+首行: {"id":4,"username":"manager_off","realName":"王停用","phone":"13800000004","roleCode":"MANAGER","roleName":"店长","storeId":1,"storeName":"一号店（演示店）","status":0,"statusLabel":"停用","createdAt":"2026-12-03T15:38:41","updatedAt":"2026-12-03T15:38:41"}
+店长不传 storeId: total=3 门店集合=1
+店长传 storeId=2: HTTP 403 code=403
+收银员: HTTP 403 code=403 message=无权限执行该操作
+无令牌: HTTP 401 code=401
+
+--- 1.2 列表：参数边界 ---
+pageSize=101: HTTP 400 code=4001 message=每页条数允许 1–100
+pageNum=0: HTTP 400 code=4001 message=页码至少为 1
+status=2: HTTP 400 code=4001 message=状态只能是 0（停用）或 1（启用）
+roleCode=BOSS: HTTP 400 code=4001 message=角色筛选值非法，允许 HQ_ADMIN / MANAGER / CASHIER
+
+--- 1.3 新增：校验与越级 ---
+新增 m02dev_cashier: HTTP 200 code=0 id=8 响应含 password=false
+用户名重复: HTTP 400 code=4001 message=用户名已存在：m02dev_cashier
+弱口令（纯字母）: HTTP 400 code=4001 message=password：密码须同时包含字母与数字
+总部建 HQ_ADMIN: HTTP 403 code=403 message=无权创建或修改总部账号
+店长建 MANAGER: HTTP 403 code=403 message=店长只能创建或调整为收银员账号
+店长建收银员: HTTP 200 code=0 id=9
+
+--- 1.4 修改：不可改字段、跨店、操作自己、最后一名店长 ---
+改姓名（请求体带 username/storeId）: HTTP 200 code=0 库内=m02dev_cashier|1|M02 改名后
+店长改他店账号: HTTP 403 code=403
+（对照）店长改本店账号: HTTP 200 code=0
+停用自己（admin 停 admin）: HTTP 403 code=403 message=不能停用自己的账号
+停用 1 号店唯一店长 manager01: HTTP 400 code=4001 message=该门店至少需要保留一名启用中的店长，不能停用或降级最后一名店长
+manager01 只读靶子：status=1 phone=13800000002（请求被 4001 拒绝，未写库）
+自建门店 6 的唯一店长: HTTP 200 code=0 id=10
+停用自建门店唯一店长: HTTP 400 code=4001
+（不误伤）只改自建唯一店长的姓名: HTTP 200 code=0
+
+--- 1.5 停用即时生效 / 启用 / 重置密码 ---
+停用前 /me: HTTP 200
+停用 m02dev_cashier: code=0；旧令牌 /me: HTTP 401
+停用后登录: HTTP 400 code=4005 message=账号或密码错误
+启用后: code=0；重新登录 HTTP 200
+重置密码: HTTP 200 code=0 响应含明文=false data=null
+旧密码登录: code=4005；新密码登录: HTTP 200
+
+--- 1.6 404 与 4005 文案 ---
+不存在的 id: HTTP 404 code=404 message=账号不存在
+账号不存在: code=4005 message=账号或密码错误
+密码错误:   code=4005 message=账号或密码错误
+账号停用:   code=4005 message=账号或密码错误
+
+--- 1.7 操作日志与口令存储 ---
+该账号操作日志 5 条：
+  新增账号|账号 m02dev_cashier（CASHIER，门店 1）
+  修改账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 1→1）
+  停用账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 1→0）
+  启用账号|账号 m02dev_cashier（角色 CASHIER→CASHIER，状态 0→1）
+  重置密码|账号 m02dev_cashier
+库内口令前缀: $2a$10$（长度 60）

@@ -1,0 +1,30 @@
+%% 图名：13 小票打印流程（结账成功 → 自动打印 → 预览 → 重打 → 日志；含拦截与不可检测分支）
+%% 事实来源：
+%%   docs/README.md 7.21（I-13 口径）
+%%   backend/.../service/PosReceiptService.java（receipt / log / lastSettled）
+%%   backend/.../controller/PosReceiptController.java（GET receipt、POST receipt/log、last-settled）
+%%   frontend-admin/src/views/pos/PosReceipt.vue（beforeprint 观测、auto=1 会话去重、BLOCKED 钩子）
+%%   doc1 4.6 表13 L217-226、10.2 L439-443
+%% 生成日期：2026-12-04
+%% 实现状态：已实现（I-13）；用户取消与硬件失败（缺纸/离线）不可检测，图中以虚线标注，不做任何声称
+flowchart TD
+  A["结算成功 订单=3 且 payment_record=1"] --> B["进入小票页 /pos/receipt/:id?auto=1"]
+  B --> C["GET /api/pos/order/{id}/receipt 服务端组装"]
+  C --> D{"auto=1 且本会话未自动打印?"}
+  D -- "是" --> E["window.print() 并监听 beforeprint 1 秒"]
+  D -- "否" --> M["用户点 打印小票 / 重打小票"]
+  M --> E
+  E --> F{"观测结果"}
+  F -- "beforeprint 已触发" --> G["POST receipt/log result=PRINTED"]
+  F -- "1 秒内未触发" --> H["提示可能被拦截 POST result=BLOCKED"]
+  F -- "JS 异常" --> O["提示异常 POST result=ERROR"]
+  G --> I["operation_log 打印小票 / 重打小票 第N次 结果 摘要"]
+  H --> I
+  O --> I
+  I --> J["页脚刷新 第N次 + 服务端打印时间"]
+  J --> K{"继续重打?"}
+  K -- "是" --> E
+  K -- "否" --> L["结束 订单仍=3 payment_record 不变"]
+  H -. "用户取消/缺纸/离线不可检测" .-> N["只记录已发起或疑似被拦截 不声称出纸成功"]
+  G --> P["待清台桌台 总览重打入口 last-settled 取最近订单"]
+  P --> B

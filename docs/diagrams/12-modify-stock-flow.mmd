@@ -1,0 +1,40 @@
+%% 图名：12 改单与库存流程（加菜 / 加减数量 / 退菜 / 改备注，Redis 与 DB 两侧）
+%% 事实来源：
+%%   docs/README.md 7.20.2 / 7.20.6（改单状态边界、库存口径 A）
+%%   backend/.../service/PosOrderService.java（addItems/changeQuantity/returnItem/updateRemark）
+%%   backend/.../service/OrderService.java（appendItems/deductStockForSku/releaseStock，复用 I-06 预扣与条件扣减）
+%%   backend/.../service/StockPreDeductService.java（Redis 预扣与 INCRBY 回补）
+%%   backend/.../mapper/DishSkuMapper.java（deductStock 条件扣减 / addStock 加回）
+%%   docs/evidence/i12-pos-order.md、i12-http-check.txt（库存实测 19→17→14→16→17）
+%% 生成日期：2026-12-04
+%% 实现状态：已实现（I-12）；回补失败只 warn（与 I-06 restore 同口径）
+flowchart TD
+  A["改单请求：加菜 / 加数量 / 减数量 / 退菜 / 改备注"] --> B["SELECT biz_order ... FOR UPDATE（只锁订单行，不锁桌台）"]
+  B --> C{"订单 status ∈ {0,1}？"}
+  C -- 否 --> X["4004 订单当前为「已出餐」，不允许改单<br/>（2 只能结算；3/4/5 终态）"]
+  C -- 是 --> D{"操作类型"}
+
+  D -- 加菜 --> E["复用 I-06：Redis 预扣 → DB 条件扣减 stock>=n → 插入明细<br/>新明细状态继承订单当前明细状态（0→0 / 1→1）"]
+  D -- 加数量 --> F["Redis 预扣 → DB 条件扣减 → 更新 quantity 与 amount"]
+  D -- 减数量 --> G["DB stock=stock+n → Redis INCRBY → 更新 quantity 与 amount"]
+  D -- 退菜 --> H{"是否最后一条有效明细？"}
+  H -- 是 --> Y["4001 订单至少要保留一条有效明细，不能退成空单"]
+  H -- 否 --> I["明细 status=3（保留快照）→ DB stock+n → Redis INCRBY"]
+  D -- 改备注 --> J["更新 biz_order.remark"]
+
+  E --> K["服务端重算：total=Σ有效明细<br/>discount=0，pay=total"]
+  F --> K
+  G --> K
+  I --> K
+  J --> K
+
+  K --> L["operation_log：改单 / 退菜（含明细与合计）"]
+  L --> M["afterCommit 推 ORDER_STATUS(old=当前, new=当前)"]
+  M --> N["KDS 同状态 → 静默增量（不显示「已恢复连接」）<br/>整表重拉后看到新明细 / 已退行"]
+
+  E -.-> P1["预扣不足 → 4003；Redis 异常 → 5000 fail-closed"]
+  F -.-> P1
+  G -.-> P2["DB 加回 0 行 / Redis 失败 → 只 warn，不让退菜失败"]
+  I -.-> P2
+
+  K --> Q["结算侧第二道闸：pay_amount 必须 > 0<br/>（0 元支付记录不允许产生）"]

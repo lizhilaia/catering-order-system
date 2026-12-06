@@ -1,0 +1,9 @@
+﻿== 改造后（默认拒绝 + 白名单）== 2026-12-03 10:26:41
+R1 无令牌 GET /api/unknown/probe        => HTTP 401  code=401  body={"code":401,"message":"未登录或登录已过期","data":null,"timestamp":1796264801857}
+R2 无令牌 GET /api/health               => HTTP 200  code=0  body={"code":0,"message":"操作成功","data":{"status":"up"},"timestamp":1796264801907}
+R3 无令牌 GET /api/auth/me              => HTTP 401  code=401  body={"code":401,"message":"未登录或登录已过期","data":null,"timestamp":1796264801909}
+R4 无令牌 GET /api/admin/stores/1       => HTTP 401  code=401  body={"code":401,"message":"未登录或登录已过期","data":null,"timestamp":1796264801910}
+R5 无令牌 GET /api/customer/dish/list   => HTTP 401  code=401  body={"code":401,"message":"未登录或登录已过期","data":null,"timestamp":1796264801911}
+R6 无令牌 POST /api/customer/guest-token（白名单，端点 I-05 才实现）=> HTTP 404  code=404  body={"code":404,"message":"请求的资源不存在","data":null,"timestamp":1796264801914}
+R7 登录 POST /api/auth/login（白名单）  => HTTP 200
+R8 带令牌 GET /api/not-exist（已登录、未登记）=> HTTP 404  code=404  body={"code":404,"message":"请求的资源不存在","data":null,"timestamp":1796264802005}

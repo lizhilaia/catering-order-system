@@ -1,0 +1,11 @@
+HQ_ADMIN landing = http://localhost:5173/admin
+令牌存在 = token-present
+二维码弹窗 = 桌台 A01 二维码内容 pages/menu?storeId=1&tableId=1&sig=cnFIEh7Le_pVsRz6L7rXrYWsiYf9Af6_JBtYKt9por8 知道了
+含 sig = true
+含密钥泄露 = false
+二维码请求 = GET http://localhost:5173/api/admin/tables/1/qr-code
+MANAGER landing = http://localhost:5173/admin
+店长本店二维码 = 200，越店 = 403
+店长拿到的内容 = pages/menu?storeId=1&tableId=1&sig=cnFIEh7Le_pVsRz6L7rXrYWsiYf9Af6_JBtYKt9por8
+内容含密钥 = false
+内容含他店 = false

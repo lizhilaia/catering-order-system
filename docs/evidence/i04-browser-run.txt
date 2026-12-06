@@ -1,0 +1,10 @@
+- 登录 admin 成功，落地 /admin
+- 分类管理页 5 行
+- 菜品管理页初始 8 行
+- 新增接口：POST /api/admin/dishes -> 200
+- 新增后列表出现：是
+- 改价接口：PUT /api/admin/dishes/14 -> 200
+- 改价后刷新即新价：页面显示 ¥26.00
+- 下架后后台列表可见并标下架：是
+- 写操作调用：POST /api/admin/dishes -> 200 | PUT /api/admin/dishes/14 -> 200 | PATCH /api/admin/dishes/14/status -> 200
+- 店长端门店切换器数量：0（期望 0）

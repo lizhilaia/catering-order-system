@@ -1,0 +1,144 @@
+﻿============ I-10 断线补偿实测 ============
+时间 2026/12/4 19:33:09  阶段 http + ws + browser
+后端 http://localhost:8080  管理端 http://localhost:5173  WS 断网 60000ms  浏览器断网 12000ms
+
+=============== 1. HTTP 契约 ===============
+since 缺失：HTTP 400 code=4001 message=since 不能为空，必须是毫秒时间戳
+  ✔ since 缺失 → 400/4001 — HTTP 400 code 4001
+since=abc：HTTP 400 code=4001
+  ✔ since 非数字 → 400/4001 — HTTP 400 code 4001
+  ✔ since=0 → 400/4001 — HTTP 400 code 4001
+since 超前 10 分钟：HTTP 400 code=4001 message=since 超前服务器时间，疑似把秒当毫秒
+  ✔ since 超前（秒当毫秒）→ 400/4001 — HTTP 400 code 4001
+  ✔ 带 storeId 参数 → 400/4001 — HTTP 400 code 4001
+  ✔ 带 X-Store-Id 头 → 400/4001 — HTTP 400 code 4001
+  ✔ 无令牌 → 401 — HTTP 401
+  ✔ 收银员无 kds:view → 403 — HTTP 403
+总部账号：HTTP 403 code=403 message=总部账号暂不支持后厨看板，请用门店账号登录
+  ✔ 总部账号 → 403 且提示用门店账号 — HTTP 403 message=总部账号暂不支持后厨看板，请用门店账号登录
+正常调用：serverTime=1796383989000 hasMore=false orders=0
+  ✔ 正常响应字段齐全 — serverTime=1796383989000 hasMore=false
+  ✔ serverTime 秒对齐（游标取整到秒） — serverTime=1796383989000
+
+=============== 2. WS 断线 60 秒补齐 ===============
+断线前看板 49 张
+断线前游标 cursor=1796383989000（serverTime）
+  ✔ 游标秒对齐 — cursor=1796383989000
+  ✔ WS 连接并 AUTH 成功 — accepted=true
+AUTH 回执：accepted=true storeId=1 bizId=2
+  ✔ 客户端主动断开 WS（停止重连） — closed={"code":1000,"reason":""}
+断开码=1000 原因=（空）
+下单用菜品 宫保鸡丁 / 中辣（当时库存 24）
+断网期间已下单 3 张：S001202612040182 S001202612040183 S001202612040184
+状态推进：S001202612040182=待接单(0)，S001202612040184=制作中(1)，S001202612040183=已出餐(2)
+等待断网满 60000ms（还需 59896ms）
+  ✔ 断网后重连 AUTH 成功 — accepted=true
+断网 60000ms 后增量：orders=3 hasMore=false serverTime=1796384050000
+增量订单号：S001202612040183 S001202612040184 S001202612040182
+  ✔ 断网期间 3 单全部补齐 — 返回 3/3
+  ✔ 补齐结果订单号无重复 — 去重后 3 条 / 返回 3 条
+  ✔ 与断线前已收到的订单不重叠 — 断线前 49 张
+  ✔ 超限标记可断言 — hasMore=false
+三单状态：S001202612040182=0/待接单，S001202612040183=2/已出餐，S001202612040184=1/制作中
+  ✔ 增量包含 0 / 1 / 2 三种状态 — status=[0,2,1]
+  ✔ 制作中与已出餐回填了流转时间 — acceptedAt=true readyAt=true
+node : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 578
++ ... shier@123'; node docs\evidence\scripts\i10-reconnect-check.mjs 2>&1 | ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+库内状态：S001202612040182=0，S001202612040183=2，S001202612040184=1
+  ✔ 增量状态与库内一致 — 3 条比对
+  ✔ 同一 since 重复拉取结果一致 — 第一次 3 条 / 第二次 3 条
+
+=============== 3. 浏览器实测（Edge headless + CDP）===============
+初始状态：connection=connected cursor=1796384051000
+  ✔ 开发构建暴露调试钩子（仅 dev） — cursor=1796384051000
+
+--- 3.1 断网（CDP offline，同时断 HTTP 与 WS）---
+断网后 59976ms 客户端心跳判死：状态=已断开，横幅=true
+  ✔ 断网后客户端在心跳阈值内判死并显示红条 — 判死耗时 59976ms，横幅=true
+截图：i10-01-offline.png
+
+--- 3.2 断网期间点接单 ---
+点击靶单 S001202612040182 的「接单」
+op-error 文案：操作未成功：网络或服务不可用，已尝试恢复真实状态，请稍后重试
+Message 文案：网络异常，请稍后重试
+  ✔ 断网点接单出现用户可见提示 — op-error=true message=true
+  ✔ 失败后卡片回到真实状态（没有假装成功） — 仍为待接单=true
+截图：i10-02-offline-op.png
+
+--- 3.3 恢复后自动增量补齐 ---
+断网期间下单 2 张：S001202612040185 S001202612040186
+累计断网 65441ms，恢复网络
+已恢复网络，等待重连与增量补齐
+补齐提示：已恢复连接，已补齐 2 单
+  ✔ 恢复后显示「已补齐 N 单」 — 已恢复连接，已补齐 2 单
+  ✔ 恢复后 op-error 已清空 — banner=false
+新单卡片数量：[1,1]（每单应为 1）
+  ✔ 补齐的卡片各只有一张（无重复） — counts=[1,1]
+截图：i10-03-recovered.png
+
+--- 3.4 重复 NEW_ORDER 只一张卡 ---
+重复下发前后卡片数：47 → 47，该单卡片数=1
+  ✔ 同一条 NEW_ORDER 重复下发只一张卡片 — count=1
+截图：i10-04-dup.png
+
+--- 3.5 幂等：同一 since 连拉两次第二次 0 单 ---
+第一次 recoveredCount=0，第二次 recoveredCount=0
+游标推进：1796384121000 → 1796384121000
+  ✔ 第二次增量「值变化」为 0 单 — first=0 second=0
+  ✔ 游标只由服务端 serverTime 推进 — cursor=1796384121000
+
+--- 3.6 终态从主区移除（SQL 模拟 4 已取消，I-12 未实现）---
+mysql: [Warning] Using a password on the command line interface can be insecure.
+已把 S001202612040186 置为 status=4（已取消），调用增量
+移除后 recoveredCount=1，该单卡片数=0
+  ✔ 终态订单被移出主区 — cards=0
+  ✔ 移除计入「值变化」 — recoveredCount=1
+截图：i10-05-terminal.png
+
+---------------- 实测汇总 ----------------
+PASS  since 缺失 → 400/4001 — HTTP 400 code 4001
+PASS  since 非数字 → 400/4001 — HTTP 400 code 4001
+PASS  since=0 → 400/4001 — HTTP 400 code 4001
+PASS  since 超前（秒当毫秒）→ 400/4001 — HTTP 400 code 4001
+PASS  带 storeId 参数 → 400/4001 — HTTP 400 code 4001
+PASS  带 X-Store-Id 头 → 400/4001 — HTTP 400 code 4001
+PASS  无令牌 → 401 — HTTP 401
+PASS  收银员无 kds:view → 403 — HTTP 403
+PASS  总部账号 → 403 且提示用门店账号 — HTTP 403 message=总部账号暂不支持后厨看板，请用门店账号登录
+PASS  正常响应字段齐全 — serverTime=1796383989000 hasMore=false
+PASS  serverTime 秒对齐（游标取整到秒） — serverTime=1796383989000
+PASS  游标秒对齐 — cursor=1796383989000
+PASS  WS 连接并 AUTH 成功 — accepted=true
+PASS  客户端主动断开 WS（停止重连） — closed={"code":1000,"reason":""}
+PASS  断网后重连 AUTH 成功 — accepted=true
+PASS  断网期间 3 单全部补齐 — 返回 3/3
+PASS  补齐结果订单号无重复 — 去重后 3 条 / 返回 3 条
+PASS  与断线前已收到的订单不重叠 — 断线前 49 张
+PASS  超限标记可断言 — hasMore=false
+PASS  增量包含 0 / 1 / 2 三种状态 — status=[0,2,1]
+PASS  制作中与已出餐回填了流转时间 — acceptedAt=true readyAt=true
+PASS  增量状态与库内一致 — 3 条比对
+PASS  同一 since 重复拉取结果一致 — 第一次 3 条 / 第二次 3 条
+PASS  开发构建暴露调试钩子（仅 dev） — cursor=1796384051000
+PASS  断网后客户端在心跳阈值内判死并显示红条 — 判死耗时 59976ms，横幅=true
+PASS  断网点接单出现用户可见提示 — op-error=true message=true
+PASS  失败后卡片回到真实状态（没有假装成功） — 仍为待接单=true
+PASS  恢复后显示「已补齐 N 单」 — 已恢复连接，已补齐 2 单
+PASS  恢复后 op-error 已清空 — banner=false
+PASS  补齐的卡片各只有一张（无重复） — counts=[1,1]
+PASS  同一条 NEW_ORDER 重复下发只一张卡片 — count=1
+PASS  第二次增量「值变化」为 0 单 — first=0 second=0
+PASS  游标只由服务端 serverTime 推进 — cursor=1796384121000
+PASS  终态订单被移出主区 — cards=0
+PASS  移除计入「值变化」 — recoveredCount=1
+
+检查项 35 条，失败 0 条
+HTTP 明细 C:\Users\abstract\Desktop\demo1\docs\evidence\i10-http-check.txt
+WS 明细 C:\Users\abstract\Desktop\demo1\docs\evidence\i10-ws-check.txt
+浏览器明细 C:\Users\abstract\Desktop\demo1\docs\evidence\i10-browser.txt
+结果 PASS

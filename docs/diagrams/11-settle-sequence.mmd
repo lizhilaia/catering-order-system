@@ -1,0 +1,59 @@
+%% 图名：11 结算时序（发起结账 → 现金即时 / 模拟支付轮询 → 订单 2→3、桌台 3→4）
+%% 事实来源：
+%%   docs/README.md 7.20（I-12 接口、金额、模拟支付与推送口径）
+%%   backend/.../service/PosOrderService.java（checkout/settle/payment/mockSuccess）
+%%   backend/.../service/PushService.java（pushOrderStatusAfterCommit / pushTableStatusAfterCommit）
+%%   backend/.../service/PosDiscountPolicy.java（赠送/折扣/抹零顺序与角色上限）
+%%   sql/schema.sql payment_record（method 1-4、status 0/1/2）
+%%   docs/evidence/i12-pos-order.md、i12-ws-check.txt（真实推送与金额实证）
+%% 生成日期：2026-12-04
+%% 实现状态：实线/主链路 = 已实现（I-12）；支付为模拟，不接任何真实通道
+sequenceDiagram
+  autonumber
+  participant C as 收银员（POS）
+  participant API as PosOrderController
+  participant S as PosOrderService
+  participant DB as MySQL
+  participant P as PushService
+  participant K as KDS / POS 客户端
+
+  C->>API: POST /api/pos/order/checkout {tableId}
+  API->>S: checkout(user, tableId)
+  S->>DB: SELECT dining_table ... FOR UPDATE（先锁桌台行）
+  S->>DB: 查该桌 status ∈ {0,1,2} 的未结账单
+  alt 仍有未出餐订单
+    S-->>C: 4002 桌台当前为「已下单」，仍有 N 张订单未出餐
+  else 全部已出餐
+    S->>DB: UPDATE dining_table SET status=3 WHERE status=2
+    S-->>P: afterCommit TABLE_STATUS(3)
+    P-->>K: TABLE_STATUS 待结账
+    S-->>C: 200 {tableStatus:3, unpaidTotal}
+  end
+
+  C->>API: POST /api/pos/order/{id}/settle {method, discountRate, giftItemIds, roundOff}
+  API->>S: settle(user, orderId, request)
+  S->>DB: 锁桌台行 → 锁订单行（顺序固定，避免成环）
+  S->>S: 校验订单 status=2、桌台 status=3
+  S->>S: 优惠：剔除赠送 → 对剩余金额打折 → 最后抹零；校验角色上限（超限 403）
+  alt 现金 / 银行卡（即时）
+    S->>DB: UPDATE biz_order SET status=3, 金额, settled_at
+    S->>DB: INSERT payment_record(status=1, paid_at)
+    S->>DB: 该桌已无 0/1/2 订单时 UPDATE dining_table 3→4
+    S-->>P: afterCommit ORDER_STATUS(2→3)（末单再推 TABLE_STATUS(4)）
+    S-->>C: 200 {order.status=3, payment.status=1, tableStatus}
+  else 微信 / 支付宝（模拟）
+    S->>DB: UPDATE biz_order SET 金额（status 仍为 2）
+    S->>DB: 关闭该订单旧的 status=0 支付单（置 2）
+    S->>DB: INSERT payment_record(status=0, pay_no)
+    S-->>C: 200 {payment.status=0, mockContent=MOCKPAY:<payNo>}
+    loop 前端轮询 1.5s，总超时 120s
+      C->>API: GET /api/pos/pay/{payNo}
+      API-->>C: {status:0/1/2}
+    end
+    C->>API: POST /api/pos/pay/{payNo}/mock-success（演示入口，UI 标注模拟）
+    API->>S: mockSuccess(user, payNo)
+    S->>DB: payment 0→1、biz_order 2→3、末单 table 3→4
+    S-->>P: afterCommit ORDER_STATUS(2→3) + TABLE_STATUS(4)
+    S-->>C: 200 {status:1}
+    Note over S,C: 订单已 3 时幂等返回 200，并关闭残留 status=0 支付单；<br/>不重复改单、不产生第二条 status=1 记录
+  end

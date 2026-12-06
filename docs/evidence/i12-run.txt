@@ -1,0 +1,66 @@
+[HTTP] t1=I12A01 order=S001202612040203 payNo=PAY17963913199027877
+[HTTP] t2=I12A02 mockPayNo=PAY17963913200346542
+[HTTP] t3=I12A03 residualPayNo=PAY17963913202815877
+
+=============== dev 现场（实测后，未清理）===============
+I12A01	4
+I12A02	4
+I12A03	4
+I12A04	4
+I12A05	4
+I12A01	3	24.00	3.00	21.00
+I12A02	3	12.00	0.00	12.00
+I12A03	3	12.00	0.00	12.00
+I12A04	3	30.00	0.00	30.00
+I12A05	3	12.00	0.00	12.00
+S001202612040203	3	21.00	1
+S001202612040204	1	12.00	1
+S001202612040205	1	12.00	2
+S001202612040205	3	12.00	1
+S001202612040206	3	30.00	1
+S001202612040207	1	12.00	1
+[库存] 实测菜品规格库存 = 14
+[说明] 本轮只清理了 I12% 桌台/订单/支付记录，I-10/I-11 现场未动。
+
+=============== 汇总：41/41 通过，失败 0 ===============
+PASS  前台开单 source=2/status=0 — orderNo=S001202612040203 source=2 status=0
+PASS  开单后桌台=2（已下单） — tableStatus=2
+PASS  开单扣库存（DB） — 19→17
+PASS  开单扣库存（Redis 预扣） — redis=17
+PASS  加菜后明细 2 行、金额重算 — items=2 total=36/36
+PASS  加菜明细继承订单状态（制作中=1） — statuses=1,1
+PASS  KDS 增量能看到新明细（改单靠整表重拉） — items=2
+PASS  改数量 1→3：库存再扣 2、金额重算 — stock=14/14 total=60
+PASS  改数量 3→1：库存回补 2 — stock=16/16 total=36
+PASS  退菜置 3、保留快照、库存回补 — itemStatus=3 total=24 stock=17
+PASS  退掉最后一条有效明细 → 4001（不能退成空单） — http=400 code=4001
+PASS  发起结账：桌台 2→3，应收合计 — tableStatus=3 unpaidTotal=24/24
+PASS  收银员赠送 → 403（不能绕过折扣上限） — http=403 msg=当前角色不允许单品赠送（仅店长及以上）
+PASS  现金结算：订单 3、桌台 4、金额同源 — order=3 table=4 total=24 discount=3 pay=21
+PASS  支付记录金额 = pay_amount、已支付恰好 1 条 — amount=21 paidRecords=1
+PASS  二次结算 → 4004，句式带「已结账」 — http=400 code=4004 msg=订单当前为「已结账」，不允许结算
+PASS  微信：待支付单、订单仍 2、桌台仍 3、内容为 MOCKPAY — payStatus=0 order=2 table=3 content=MOCKPAY:PAY17963913200346542
+PASS  演示触发支付成功：支付 1、订单 3、桌台 4 — pay=1 order=3 table=4
+PASS  重复触发 mock-success 幂等 — pay=1 paidRecords=1
+PASS  现金结算后旧模拟单被关闭，mock-success 幂等 200 — oldStatusAfterCash=2 mockReturn=2 paidRecords=1
+PASS  订单与桌台状态未被残留单改写 — order=3 table=4
+PASS  无令牌 → 401 — http=401
+PASS  总部 → 403（POS 是门店端） — http=403 msg=总部账号暂不支持收银台，请用门店账号登录
+PASS  带 storeId 参数 → 4001 — http=400 code=4001
+PASS  带 X-Store-Id 头 → 4001 — http=400 code=4001
+PASS  总部 + storeId → 4001（先判参数） — http=400 code=4001
+PASS  改单收到 ORDER_STATUS(old=new=制作中) — old=1 new=1
+PASS  结算收到 ORDER_STATUS(2→3) — msg={"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612040203","timestamp":1796391319909,"orderNo":"S001202612040203","oldStatus":2,"oldStatusLabel":"已出餐","newStatus":3,"newStatusLabel":"已结账"}
+PASS  发起结账收到 TABLE_STATUS(3) — tableId=81 label=待结账
+PASS  末单支付成功收到 TABLE_STATUS(4) — tableId=81 label=待清台
+PASS  1024×768 无横向滚动 — scrollWidth=1009 innerWidth=1024
+PASS  网格与右侧操作区不重叠 — gridRight=676 actionsLeft=692
+PASS  开单/结账按钮高度 ≥48px — create=48 settle=48
+PASS  页面开单：订单 0、桌台 2 — orderId=229 order=0
+PASS  改单页退菜后仍有明细且金额重算 — count=2 total=合计 ¥30.00
+PASS  页面内二次结算 → 4004（带「已结账」） — http=400 code=4004
+PASS  结算页 1024 无横向滚动、按钮 ≥48px — {"scrollWidth":1009,"innerWidth":1024,"submitHeight":48}
+PASS  页面现金结算：支付 1、订单 3 — payment=1 order=3
+PASS  模拟支付面板内容为 MOCKPAY 且非链接 — content=MOCKPAY:PAY17963913272501047
+PASS  演示入口支付成功：支付 1、订单 3 — payment=1 order=3
+PASS  /pos/order/new 路由可直达（未被 :orderId 吃掉） — path=/pos/order/new

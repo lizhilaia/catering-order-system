@@ -1,0 +1,72 @@
+%% 图名：06 数据模型图（14 张表，字段名与 sql/schema.sql 逐字一致）
+%% 事实来源：
+%%   sql/schema.sql 全文件：14 张表的表名、字段名、主键、唯一键与列注释
+%%   sql/schema.sql 文件头 L8-9：业务表统一含 store_id / created_at / updated_at / deleted；
+%%                               金额统一 decimal(10,2)；不使用物理外键，关联完整性由服务层保证
+%%   docs/README.md 7.12.4（L556-579）Redis 键族与表字段的对应关系（库存预扣键与 dish_sku.stock 同义）
+%%   docs/README.md 7.14.3（L702-709）订单列表与导出的字段口径（pay_amount 等）
+%% 生成日期：2026-12-04
+%% 实现状态：
+%%   绿色 = 已建表且业务已实现（I-01~I-12 有读写）；蓝色 = 已建表但业务未实现（I-14 及以后）
+%%   关联一律为「逻辑关联」，schema 明确不使用物理外键，箭头只表达语义方向，不代表数据库约束
+%% 说明：为何不用 erDiagram——erDiagram 不支持 classDef，无法在图上区分「已建表但业务未实现」，故改用 flowchart 画实体框
+flowchart LR
+  subgraph AUTH["账号与门店"]
+    sys_role["sys_role 角色定义<br/>id PK · role_code 唯一 · permission 逗号分隔 · store_id 0 为总部级"]
+    store["store 门店<br/>id PK · store_code 唯一（订单号前缀）· business_status 1营业 0停业 · store_id 填本店主键"]
+    sys_user["sys_user 员工账号<br/>id PK · username 唯一 · password BCrypt · role_code · store_id 0 为总部账号 · status"]
+    dining_table["dining_table 桌台<br/>id PK · store_id + table_no 唯一 · status 0空闲 1已开台 2已下单 3待结账 4待清台"]
+  end
+
+  subgraph DISH["菜品"]
+    dish_category["dish_category 分类<br/>id PK · store_id · category_name · sort_no · status"]
+    dish["dish 菜品<br/>id PK · store_id · category_id · dish_name · price decimal(10,2) · status 1上架 0下架"]
+    dish_sku["dish_sku 规格<br/>id PK · dish_id · sku_name · price_extra · stock（0 即售罄）· status"]
+  end
+
+  subgraph ORDER["订单"]
+    biz_order["biz_order 订单<br/>id PK · order_no 唯一 · idempotent_key 唯一 · store_id · table_id · table_no 快照<br/>source 1扫码 2前台 · status 0待接单 1制作中 2已出餐 3已结账 4已取消 5已退款<br/>total_amount · discount_amount · pay_amount · accepted_at · ready_at · settled_at"]
+    order_item["order_item 明细<br/>id PK · order_id · order_no 快照 · dish_id · dish_name 快照 · sku_id 0 为无规格<br/>price 成交单价 · quantity · amount · remark · status 0待制作 1制作中 2已出餐 3已退"]
+  end
+
+  subgraph PAY["支付与交班（payment_record 已实现 I-12；refund_record / shift_record / refund_item 已实现 I-14）"]
+    payment_record["payment_record 支付记录 I-12 已实现<br/>id PK · pay_no 唯一 · order_id · order_no · method 1微信 2支付宝 3现金 4银行卡<br/>amount · status 0待支付 1已支付 2已关闭 · operator_id · paid_at"]
+    refund_record["refund_record 退款记录 I-14 已实现<br/>id PK · refund_no 唯一 · order_id · payment_id · refund_type 1整单 2单品<br/>amount · reason · audit_status 0待审核 1已通过 2已驳回 · apply_user_id · audit_user_id · audit_at · audit_remark 审核备注"]
+    shift_record["shift_record 交班记录 I-14 已实现<br/>id PK · shift_no 唯一 · cashier_id · start_time · end_time<br/>cash_amount · online_amount · refund_amount · order_count · discount_amount 优惠合计 · status 0进行中 1已交班"]
+refund_item["refund_item 退款明细 I-14 已实现<br/>id PK · refund_id · order_item_id · store_id · amount<br/>uk(refund_id, order_item_id) · idx(order_item_id)"]
+  end
+
+  subgraph LOG["审计"]
+    operation_log["operation_log 操作日志<br/>id PK · store_id · user_id · username 快照 · action · object_type · object_id · detail · ip"]
+  end
+
+  sys_role -->|"role_code 逻辑关联"| sys_user
+  store -->|"store_id 1:N"| sys_user
+  store -->|"store_id 1:N"| dining_table
+  store -->|"store_id 1:N"| dish_category
+  store -->|"store_id 1:N"| dish
+  store -->|"store_id 1:N"| dish_sku
+  store -->|"store_id 1:N"| biz_order
+  store -->|"store_id 1:N"| order_item
+  store -->|"store_id 1:N"| operation_log
+  dish_category -->|"category_id 1:N"| dish
+  dish -->|"dish_id 1:N"| dish_sku
+  dining_table -->|"table_id 1:N"| biz_order
+  biz_order -->|"order_id 1:N"| order_item
+  biz_order -->|"order_id 1:N 已实现 I-12"| payment_record
+  biz_order -->|"order_id 1:N 已实现 I-14"| refund_record
+  payment_record -->|"payment_id 1:N 已实现 I-14"| refund_record
+  sys_user -->|"cashier_id 1:N 已实现 I-14"| shift_record
+  sys_user -->|"user_id 1:N"| operation_log
+  store -->|"store_id 1:N 已实现 I-12"| payment_record
+  store -->|"store_id 1:N 已实现 I-14"| refund_record
+  store -->|"store_id 1:N 已实现 I-14"| shift_record
+
+  NOTE["公共列（14 张表均有）：created_at · updated_at · deleted 逻辑删除<br/>schema 不使用物理外键；金额一律 decimal(10,2)；主键一律自增 BIGINT"]
+  classDef done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef todo fill:#e3f2fd,stroke:#1565c0,stroke-dasharray:5 3,color:#0d47a1
+  class sys_role,store,sys_user,dining_table,dish_category,dish,dish_sku,biz_order,order_item,operation_log,NOTE done
+    refund_record -->|"refund_id 1:N 已实现 I-14"| refund_item
+  order_item -->|"order_item_id 1:N 已实现 I-14"| refund_item
+class payment_record done
+  class refund_record,shift_record,refund_item done

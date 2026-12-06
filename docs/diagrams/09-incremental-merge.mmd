@@ -1,0 +1,45 @@
+%% 图名：09 增量补偿与去重流程（I-10）
+%% 事实来源：
+%%   docs/README.md 7.18（本轮新增：since 语义、10 秒回退窗口、按 orderNo 去重、终态移除、hasMore 兜底、补齐条数）
+%%   docs/README.md 7.14.1 三套枚举（0 待接单 1 制作中 2 已出餐 3 已结账 4 已取消 5 已退款）
+%%   docs/README.md 7.16.5 已出餐归档（readyAt 加 5 分钟）
+%%   backend/src/main/java/com/catering/service/KdsOrderService.java（INCREMENTAL_LIMIT 200、CURSOR_LOOKBACK_SECONDS 10）
+%%   frontend-admin/src/stores/kds.ts（mergeOrders / sameOrder / sortOrders）、src/constants/orderStatus.ts（isTerminalStatus）
+%%   docs/evidence/i10-ws-check.txt、docs/evidence/i10-browser.txt（本轮真实输出）
+%% 生成日期：2026-12-04
+%% 实现状态：全部已实现（绿色）；红色为「失败即可见」分支（不静默）
+
+flowchart TD
+    A(["重连成功 或 NEW_ORDER 合并窗口到时"]) --> B{"cursor 是否已有"}
+    B -->|无游标| C["GET /api/kds/order/list 整表兜底"]
+    C --> C1["向后端要一次 serverTime 作为游标种子"]
+    B -->|有游标| D["GET /api/kds/order/incremental?since=cursor"]
+    D --> E{"请求成功"}
+    E -->|否| E1["保留游标与本地列表，console.warn，等下次重连或新单"]
+    E -->|是| F["cursor = 响应 serverTime（服务端查询前时间，取整到秒）"]
+    F --> G{"hasMore 为 true"}
+    G -->|是| G1["不翻页：整表 list 兜底 并 提示增量超限"]
+    G -->|否| H["逐单按 orderNo 合并"]
+    H --> I{"该单状态是 3 4 5 终态"}
+    I -->|是| J{"本地是否已有该卡"}
+    J -->|有| J1["移除卡片 计入值变化"]
+    J -->|无| J2["忽略 不计入"]
+    I -->|否| K{"本地是否已有该 orderNo"}
+    K -->|无| K1["插入新卡 计入值变化"]
+    K -->|有| L{"状态 时间 备注 桌号 明细 是否完全相同"}
+    L -->|完全相同| L1["视为重复行 不计数（回退窗口与边界会产生重复）"]
+    L -->|有差异| L2["按值覆盖 计入值变化"]
+    J1 --> M["按 created_at 降序 id 降序 重排主区"]
+    K1 --> M
+    L2 --> M
+    M --> N["recoveredCount 等于值变化条数 提示已补齐 N 单"]
+    N --> O{"状态为 2 已出餐"}
+    O -->|是| O1["继续按 readyAt 加 5 分钟归档 不移除"]
+    O -->|否| O2["留在主区等待接单或出餐"]
+
+    classDef ok fill:#e9f8ec,stroke:#2f9e44,color:#1f6b31
+    classDef err fill:#fdecec,stroke:#d64545,color:#a02525
+    classDef note fill:#eef4ff,stroke:#4a6fdc,color:#2b4a9b
+    class A,B,C,C1,D,F,G,H,I,J,K,L,M,N,O,O1,O2 ok
+    class E1 err
+    class J2,L1 note

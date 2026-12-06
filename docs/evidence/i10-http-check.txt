@@ -1,0 +1,7 @@
+
+=============== 1. HTTP 契约 ===============
+since 缺失：HTTP 400 code=4001 message=since 不能为空，必须是毫秒时间戳
+since=abc：HTTP 400 code=4001
+since 超前 10 分钟：HTTP 400 code=4001 message=since 超前服务器时间，疑似把秒当毫秒
+总部账号：HTTP 403 code=403 message=总部账号暂不支持后厨看板，请用门店账号登录
+正常调用：serverTime=1796383989000 hasMore=false orders=0

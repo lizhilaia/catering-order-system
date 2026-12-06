@@ -1,0 +1,31 @@
+[环境] 门店 1；服务端今日 2026-12-05；DB CURDATE()=2026-12-05
+PASS  默认时间窗为今日且与服务端时区一致 — from=2026-12-05 to=2026-12-05 db=2026-12-05
+[准备] 桌台 I15A01 id=116；菜品 扬州炒饭/小份 ¥15
+PASS  开台 0→1（结算前置） — status=0
+PASS  前台开单成功（source=2） — orderId=262 pay=15
+PASS  后厨接单与出餐（订单 2 已出餐） — accept=0 ready=0
+PASS  发起结账并现金结算（现金即时） — checkout=0 settle=0
+PASS  演示第 6 步：结算后报表订单量 +1、营业额 +本单金额 — orders 8→9；gross 345→360（Δ=15）
+PASS  恒等式 Σhours.revenue = 毛营业额 — 360 vs 360
+PASS  恒等式 Σhours.orderCount = 订单量 — 9 vs 9
+PASS  时段固定 24 桶（0–23）且空桶补 0 — len=24 first=0 last=23
+[核对] 报表 gross=360 refund=255 net=105；SQL gross=360 payment=360 refund=255
+PASS  毛额 = 订单表 Σpay_amount — 360 vs 360
+PASS  毛额 = 支付表 Σamount(status=1) — 360 vs 360
+PASS  退款额 = 退款表 Σamount(audit_status=1) — 255 vs 255
+PASS  净额 = 毛额 − 退款 — 105
+PASS  取消订单计入 cancelledCount、不进订单量 — cancelled 6→7；orders 仍 9
+PASS  取消订单不影响两条时段恒等式 — Σrevenue=360 Σorders=9
+PASS  总部不传 storeId = 跨店汇总（ALL），stores[] 列全部门店 — mode=ALL stores=3 Σ=360 gross=360
+PASS  总部传 storeId = 单店下钻，且与 stores[] 对应行一致 — mode=STORE store=2 gross=0/0
+PASS  店长传他店 storeId → 403（拦截器） — status=403 code=403
+PASS  店长 storeId=abc → 4001（参数绑定，非 403/500） — status=400 code=4001
+PASS  店长 storeId 空串 → 视为未传、取令牌门店 200 — status=200 scope=1
+PASS  from 晚于 to → 4001 — code=4001
+PASS  跨度 93 天以上 → 4001 — code=4001
+PASS  跨度恰 92 天 → 200（边界通过） — days=92
+PASS  sort 非白名单 → 4001 — code=4001
+PASS  收银员无 report:view → 403 — status=403 code=403
+PASS  无令牌 → 401 — status=401 code=401
+PASS  排行两种口径均可用（sales / amount） — sales=1 amount=1
+[完成] HTTP 阶段 27 项，失败 0

@@ -1,0 +1,314 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------< com.catering:catering-backend >--------------------
+[INFO] Building catering-backend 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ catering-backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ catering-backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ catering-backend ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ catering-backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ catering-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.catering.CateringApplicationTests
+15:33:39.628 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.catering.CateringApplicationTests]: CateringApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+15:33:39.741 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.catering.CateringApplication for test class com.catering.CateringApplicationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:33:43.095+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:33:43.098+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:33:43.098+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+.\mvnw.cmd : Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future re
+leases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javado
+c.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+所在位置 行:1 字符: 296
++ ... $env:REDIS_DB='1'; $start = Get-Date; .\mvnw.cmd -o test 2>&1 | Out-F ...
++                                           ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Mockito is curr...ockito.html#0.3:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+WARNING: A Java agent has been loaded dynamically (C:\Users\abstract\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17
+.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has bee
+n appended
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.375 s -- in com.catering.CateringApplicationTests
+[INFO] Running com.catering.CustomerBrowsingTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:33:44.854+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:33:44.854+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:33:44.854+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T15:33:46.499+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:0 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerDishVO>` from Object value (token `JsonToken.START_OBJECT`)
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1]
+2026-12-04T15:33:46.511+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerCategoryVO>` from Object value (token `JsonToken.START_OBJECT`)
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1]
+2026-12-04T15:33:48.065+08:00  WARN 25804 --- [catering-backend] [           main] c.catering.service.CustomerDishService   : �˿Ͷ˲�Ʒ�������ޣ��ѽض� storeId=1 categoryId=50 ����=500
+2026-12-04T15:33:48.475+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ���������ǩ��У��ʧ�� storeId=1 tableId=65
+2026-12-04T15:33:48.478+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ������������̨���ŵ겻ƥ�� storeId=999999 tableId=65
+2026-12-04T15:33:48.482+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ������������̨���ŵ겻ƥ�� storeId=1 tableId=999999
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.990 s -- in com.catering.CustomerBrowsingTest
+[INFO] Running com.catering.DishDomainTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.271 s -- in com.catering.DishDomainTest
+[INFO] Running com.catering.ErrorContractTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:33:51.868+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:33:51.868+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:33:51.869+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T15:33:52.181+08:00 ERROR 25804 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : δ�����쳣
+
+java.lang.IllegalStateException: deliberate
+	at com.catering.ErrorContractTest$BoomController.boom(ErrorContractTest.java:42) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.TestDispatcherServlet.service(TestDispatcherServlet.java:72) ~[spring-test-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.mock.web.MockFilterChain$ServletFilterProxy.doFilter(MockFilterChain.java:165) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.security.AuthenticationFilter.doFilterInternal(AuthenticationFilter.java:129) ~[classes/:na]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.MockMvc.perform(MockMvc.java:201) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.ErrorContractTest.uncaughtException(ErrorContractTest.java:139) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:775) ~[junit-platform-commons-1.12.2.jar:1.12.2]
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:479) ~[junit-platform-commons-1.12.2.jar:1.12.2]
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:161) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:152) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:91) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:112) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:94) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:93) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:87) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:216) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:212) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:137) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:201) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:170) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:94) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:59) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:142) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:58) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
+
+2026-12-04T15:33:52.340+08:00  WARN 25804 --- [catering-backend] [           main] o.s.web.servlet.PageNotFound             : No mapping for GET /api/not-exist
+2026-12-04T15:33:52.340+08:00  WARN 25804 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : δƥ�䵽�ӿڣ�GET /api/not-exist
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.217 s -- in com.catering.ErrorContractTest
+[INFO] Running com.catering.KdsOrderTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:33:53.746+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:33:53.747+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:33:53.747+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.662 s -- in com.catering.KdsOrderTest
+[INFO] Running com.catering.OrderCreationTest
+2026-12-04T15:33:56.930+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.OrderService        : �µ����������۲�Ʒ storeId=109 ����=[1083] ����=[]
+2026-12-04T15:33:56.942+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.OrderService        : �µ����������۲�Ʒ storeId=109 ����=[1084] ����=[]
+2026-12-04T15:33:56.959+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.service.OrderService        : �µ����������۲�Ʒ storeId=109 ����=[1085] ����=[]
+2026-12-04T15:33:57.045+08:00  WARN 25804 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : ���Ԥ�۲��� storeId=110 skuId=92 ��Ҫ=2 ��ǩ=ˮ����-280200/Ĭ��
+2026-12-04T15:33:57.243+08:00  WARN 25804 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : ���Ԥ�۲��� storeId=113 skuId=95 ��Ҫ=1 ��ǩ=������-67300/Ĭ��
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.491 s -- in com.catering.OrderCreationTest
+[INFO] Running com.catering.OrderQueryTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.660 s -- in com.catering.OrderQueryTest
+[INFO] Running com.catering.PushChannelTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:34:00.207+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:34:00.208+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:34:00.208+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T15:34:00.350+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-2] com.catering.security.JwtUtil            : �Ƿ����ƣ�JWT strings must contain exactly 2 period characters. Found: 0
+2026-12-04T15:34:00.350+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-2] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=42f53681-3ce6-46fe-868d-f2fc6550f19b userId=null ����storeId=137 reason=������Ч
+2026-12-04T15:34:00.361+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=371979cf-2e1b-4780-ad50-659415808ee4 userId=null ����storeId=137 reason=�ÿ����Ʋ�����������ͨ��
+2026-12-04T15:34:00.369+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-8] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=43e57543-130b-4642-9538-24e32fd126d7 userId=1 ����storeId=0 reason=�ܲ��˺ű��ֲ�֧�����Ͷ���
+2026-12-04T15:34:00.376+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=526462f4-a70e-41d8-a1a9-d414c3532c74 userId=63 ����storeId=138 reason=�ŵ����˺Ų�һ��
+2026-12-04T15:34:00.379+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-3] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=a090277d-5089-4add-9ff0-3c161159b801 userId=null ����storeId=null reason=ȱ������
+2026-12-04T15:34:00.383+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=8f59afe4-5706-4b6c-8586-f70a1d68a2f6 userId=null ����storeId=null reason=ȱ�� storeId
+2026-12-04T15:34:07.107+08:00  WARN 25804 --- [catering-backend] [   push-sched-2] com.catering.push.PushWebSocketHandler   : WS δ�� 5 ������� AUTH������������ر� sessionId=2dc0b0de-9207-4f1e-9565-a56bf76630ee
+2026-12-04T15:34:07.199+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-9] com.catering.push.PushWebSocketHandler   : WS ��Ϣ�������ر����� sessionId=c6efce9a-413e-4d5b-bb13-8fbf58d1450b �ֽ�=90000 ����=65536
+2026-12-04T15:34:07.241+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-3] com.catering.push.PushWebSocketHandler   : �Ѽ�Ȩ�Ự�ٴ��յ� AUTH�������ر� sessionId=82ba8101-d011-49f9-ac9c-1fc4ceeabf3d userId=77 storeId=151
+2026-12-04T15:34:07.319+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : δ��Ȩ�Ự�յ� NEW_ORDER�����Բ������ȴ� AUTH sessionId=9ddf1c98-daac-44ca-a8aa-664583116a8e
+2026-12-04T15:34:08.362+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-9] com.catering.push.PushWebSocketHandler   : WS �Ƿ� JSON���ر����� sessionId=7d01d581-3355-487d-93ca-f65c11069150 err=com.fasterxml.jackson.core.JsonParseException: Unexpected character ('��' (code 36825 / 0x8fd9)): was expecting double-quote to start field name
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]
+2026-12-04T15:34:08.368+08:00  WARN 25804 --- [catering-backend] [o-auto-1-exec-9] com.catering.push.PushWebSocketHandler   : WS ��Ϣ�������ر����� sessionId=ce29f179-55b6-4bb0-8dcd-2ced4d262bbe �ֽ�=65537 ����=65536
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.257 s -- in com.catering.PushChannelTest
+[INFO] Running com.catering.PushFailureIsolationTest
+2026-12-04T15:34:08.522+08:00  WARN 25804 --- [catering-backend] [           main] c.catering.service.CustomerOrderService  : �¶������͵����쳣�����̵����Ӱ���µ��� orderNo=S08F20000202612040001 err=java.lang.IllegalStateException: ��Ϣ���񲻿��ã�����׮��
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.124 s -- in com.catering.PushFailureIsolationTest
+[INFO] Running com.catering.PushTimingTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T15:34:09.093+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T15:34:09.093+08:00  WARN 25804 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T15:34:09.093+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T15:34:14.950+08:00  WARN 25804 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : ���ͻỰ���г�ʱ���رղ����� sessionId=6e7d9c4f-febb-4000-9bf7-50d61ebd9cc6 userId=87 storeId=162 idleMs=2286
+2026-12-04T15:34:17.084+08:00  WARN 25804 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : ���ͻỰ���г�ʱ���رղ����� sessionId=a8d4f3eb-a59f-4d36-abfe-68701e14097a userId=88 storeId=163 idleMs=2111
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.539 s -- in com.catering.PushTimingTest
+[INFO] Running com.catering.SessionManagerQueueTest
+2026-12-04T15:34:17.220+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.push.SessionManager         : ���Ͷ�������������ѹرգ����� type=TABLE_STATUS storeId=100 �ۼƶ���=1
+2026-12-04T15:34:17.220+08:00  WARN 25804 --- [catering-backend] [           main] com.catering.push.SessionManager         : ���Ͷ�������������ѹرգ����� type=TABLE_STATUS storeId=100 �ۼƶ���=2
+2026-12-04T15:34:17.225+08:00  WARN 25804 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : ����д��ʧ�� sessionId=bad storeId=100 err=java.io.IOException: broken pipe
+2026-12-04T15:34:17.225+08:00  WARN 25804 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : ���ͷ���ʧ�ܣ��Ƴ��ûỰ�Ҳ����� storeId=100 sessionId=bad
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.189 s -- in com.catering.SessionManagerQueueTest
+[INFO] Running com.catering.StoreAndTableTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.025 s -- in com.catering.StoreAndTableTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 114, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  41.790 s
+[INFO] Finished at: 2026-12-04T15:34:18+08:00
+[INFO] ------------------------------------------------------------------------
+
+# 命令: cd backend; REDIS_DB=1 .\mvnw.cmd -o test
+# 库: 独立库 catering_order_test_iso（application-test.yml 默认值，未用 TEST_DB_NAME 覆盖），Redis 用 DB 1，与 dev 隔离
+# 开始: 2026-12-04 15:33:35  结束: 2026-12-04 15:34:18
+# EXIT=0

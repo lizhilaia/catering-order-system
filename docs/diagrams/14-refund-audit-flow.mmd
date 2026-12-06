@@ -1,0 +1,29 @@
+%% 图名：14 退款审核流程（I-14）
+%% 事实来源：
+%%   docs/README.md 7.22（退款状态与阈值、金额分摊、4004 句式族）
+%%   backend/.../service/PosRefundService.java（apply/approve/reject/executeRefund）
+%%   backend/.../service/RefundPolicy.java（50 元 / 30% / 同自然日；店长直通）
+%%   sql/schema.sql refund_record / refund_item（audit_status 0/1/2、audit_remark、uk_refund_item）
+%% 生成日期：2026-12-05
+%% 实现状态：已实现（I-14）；退款是模拟记账，不接任何真实退款通道
+flowchart TD
+  A["退款申请：整单或单品（订单必须 3 已结账）"] --> B["锁订单行 FOR UPDATE"]
+  B --> C{"已有待审核退款单？"}
+  C -- "是" --> C1["4004 该订单已有待审核的退款申请"]
+  C -- "否" --> D["逐条校验明细 status != 3（已退不可重复退）"]
+  D --> E["分摊：HALF_UP(item.amount × pay / total, 2)；覆盖全部时末行兜底"]
+  E --> F{"阈值：≤50 元 且 ≤30% 且 同自然日？"}
+  F -- "是，或店长及以上" --> G["refund_record audit_status=1 + refund_item 逐行"]
+  F -- "否（收银员）" --> H["audit_status=0：订单/库存/推送都不变"]
+  H --> I{"店长审核"}
+  I -- "通过" --> G
+  I -- "驳回" --> J["audit_status=2 + audit_remark + 日志"]
+  G --> K["逐条：明细 status != 3 → 3；rows=1 才 releaseStock"]
+  K --> L{"订单还有有效明细？"}
+  L -- "否" --> M["订单 3→5 + ORDER_STATUS(3→5)"]
+  L -- "是" --> N["订单仍 3 + ORDER_STATUS(3→3) 内容变更信号"]
+  M --> O["支付记录不变：实收 = 支付合计 − 退款合计"]
+  N --> O
+  J --> P["订单保持 3，可重新申请"]
+  note1["整单退款比例恒为 100%，收银员发起一律待审核；店长发起直接执行（视同自审）"] --> F
+  X1["整单取消 0→4（仅订单 0，refund:apply）"] --> X2["明细 3 + 库存回补 + ORDER_CANCEL 推送 + 桌台 2→1（无未结账单时）"]

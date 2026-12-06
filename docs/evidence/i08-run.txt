@@ -1,0 +1,114 @@
+﻿============ I-08 推送通道 dev 实测 ============
+时间 2026/12/4 11:43:05  后端 http://localhost:8080  端点 ws://localhost:8080/ws/push  门店 1
+  ✔ 后台登录 — manager01 与 admin 取到令牌
+店长 manager01 userId=2 storeId=1
+门店 1 现有空闲桌台 0 张：（无）
+新增实测桌台 I08A-85886
+新增实测桌台 I08B-85886
+新增后空闲桌台 2 张
+下单用菜品 扬州炒饭(id=1) 规格 小份(id=8)
+
+--- 1. 未 AUTH 的连接：服务端 5 秒内主动关闭 ---
+连接建立后 4987 ms 被关闭，code=1008 reason=AUTH_TIMEOUT
+  ✔ 未 AUTH 的连接被服务端主动关闭 — 耗时 4987 ms，code=1008
+  ✔ 关闭码与原因符合约定 — code=1008 reason=AUTH_TIMEOUT
+  ✔ 未鉴权连接不收到任何消息 — 收到 0 条
+
+--- 2. AUTH 失败分支：回执 accepted=false 后立即关闭 ---
+无效令牌: 回执 accepted=false reason=令牌无效 关闭 code=1008 reason=AUTH_FAILED
+  ✔ AUTH 拒绝并关闭 — 无效令牌 — accepted=false code=1008
+  ✔ 回执不带令牌 — 无效令牌 — token 字段=无
+访客令牌: 回执 accepted=false reason=访客令牌不可用于推送通道 关闭 code=1008 reason=AUTH_FAILED
+  ✔ AUTH 拒绝并关闭 — 访客令牌 — accepted=false code=1008
+  ✔ 回执不带令牌 — 访客令牌 — token 字段=无
+总部账号: 回执 accepted=false reason=总部账号本轮不支持推送订阅 关闭 code=1008 reason=AUTH_FAILED
+  ✔ AUTH 拒绝并关闭 — 总部账号 — accepted=false code=1008
+  ✔ 回执不带令牌 — 总部账号 — token 字段=无
+门店不一致: 回执 accepted=false reason=门店与账号不一致 关闭 code=1008 reason=AUTH_FAILED
+  ✔ AUTH 拒绝并关闭 — 门店不一致 — accepted=false code=1008
+  ✔ 回执不带令牌 — 门店不一致 — token 字段=无
+缺令牌: accepted=false reason=缺少令牌 关闭 code=1008
+  ✔ AUTH 缺令牌被拒绝并关闭 — accepted=false
+
+--- 3. AUTH 成功 + 心跳双向 + 二次 AUTH / 非法 JSON ---
+AUTH 回执: {"type":"AUTH","storeId":1,"bizId":"2","timestamp":1796355792103,"accepted":true}
+  ✔ AUTH 成功回执四个必带字段齐全 — type=AUTH storeId=1 bizId=2 timestamp=1796355792103
+  ✔ 回执门店取自账号记录而非客户端传值 — storeId=1（账号 1）
+心跳回执: {"type":"HEARTBEAT","storeId":1,"bizId":"9a270615-fd50-431c-9465-e3dd1a2d9a26","timestamp":1796355792160}
+  ✔ 心跳双向：服务端立即回 HEARTBEAT — type=HEARTBEAT storeId=1 bizId=9a270615-fd50-431c-9465-e3dd1a2d9a26 timestamp=1796355792160
+  ✔ 二次 AUTH 前置：首次 AUTH 成功 — accepted=true
+二次 AUTH: 关闭 code=1008 reason=DUPLICATE_AUTH 新增消息 0 条
+  ✔ 已鉴权会话再次 AUTH 立即关闭 — code=1008 reason=DUPLICATE_AUTH
+  ✔ 二次 AUTH 不再回执 — 新增消息 0 条
+非法 JSON: 关闭 code=1003 reason=BAD_MESSAGE
+  ✔ 非法 JSON 关闭连接 — code=1003
+
+--- 3b. 跨店对照会话：2 号店账号连接 ---
+2 号店账号 manager02 userId=5 storeId=2
+AUTH 回执: accepted=true storeId=2 bizId=5
+  ✔ 2 号店账号 AUTH 成功且门店取自账号记录 — accepted=true storeId=2（账号 2）
+  ✔ 两店会话分属不同分组 — 1 号店 storeId=1，2 号店 storeId=2
+
+--- 4. 真实下单 → 本店会话收到 NEW_ORDER，他店会话收不到 ---
+下单成功 orderNo=S001202612040019 合计 15 桌台 I08A-85886(id=25)
+NEW_ORDER: {"type":"NEW_ORDER","storeId":1,"bizId":"S001202612040019","timestamp":1796355792846,"orderNo":"S001202612040019","tableNo":"I08A-85886","items":[{"dishName":"扬州炒饭","skuName":"小份","quantity":1,"amount":15}],"createdAt":"2026-12-04T11:43:12.820994"}
+  ✔ 下单后收到 NEW_ORDER — orderNo=S001202612040019 桌号=I08A-85886 明细 1 行
+  ✔ NEW_ORDER 四个必带字段齐全 — type=NEW_ORDER storeId=1 bizId=S001202612040019 timestamp=1796355792846
+  ✔ NEW_ORDER 带订单号/桌号/清单/下单时间 — tableNo=I08A-85886 createdAt=2026-12-04T11:43:12.820994 items=1
+  ✔ 推送发生在事务提交之后（订单已可查） — 下单响应 orderNo=S001202612040019 与推送一致
+2 号店会话（storeId=2）1.5 秒窗口内收到 NEW_ORDER 0 条，全部消息 ["AUTH"]
+  ✔ 跨店隔离：1 号店订单不推给 2 号店（dev 真实 WS） — 2 号店会话收到 NEW_ORDER 0 条（窗口 1.5s）
+
+--- 5. 无在线会话时下单仍成功（推送目标不存在，仅推送缺失） ---
+已关闭本脚本开过的 10 条连接，当前无在线会话
+无会话下单 orderNo=S001202612040020 合计 15 桌台 I08B-85886(id=26)
+  ✔ 无在线会话时下单仍成功 — HTTP 200 orderNo=S001202612040020 合计 15
+说明：本阶段验证「推送目标不存在时下单不受影响」；「消息服务整体不可用」由契约测试 PushFailureIsolationTest 用抛异常桩覆盖。
+
+--- 6. 空闲 60 秒 → 服务端关闭并清理 ---
+  ✔ 空闲阶段会话 AUTH 成功 — accepted=true
+后端日志 backend\target\i08-backend-final.log 起始字符偏移 5504
+空闲 64334 ms 后被关闭 code=1001 reason=IDLE_TIMEOUT
+  ✔ 空闲 60 秒后服务端关闭会话 — 耗时 64334 ms code=1001
+  ✔ 关闭码与原因符合约定 — code=1001 reason=IDLE_TIMEOUT
+日志新增片段 505 字符，含「推送分组已清空并关闭」: true
+  ✔ 空分组被清理（后端日志） — 新增日志 505 字符
+（本阶段实际等待 64 秒）
+
+---------------- 实测汇总 ----------------
+PASS  后台登录 — manager01 与 admin 取到令牌
+PASS  未 AUTH 的连接被服务端主动关闭 — 耗时 4987 ms，code=1008
+PASS  关闭码与原因符合约定 — code=1008 reason=AUTH_TIMEOUT
+PASS  未鉴权连接不收到任何消息 — 收到 0 条
+PASS  AUTH 拒绝并关闭 — 无效令牌 — accepted=false code=1008
+PASS  回执不带令牌 — 无效令牌 — token 字段=无
+PASS  AUTH 拒绝并关闭 — 访客令牌 — accepted=false code=1008
+PASS  回执不带令牌 — 访客令牌 — token 字段=无
+PASS  AUTH 拒绝并关闭 — 总部账号 — accepted=false code=1008
+PASS  回执不带令牌 — 总部账号 — token 字段=无
+PASS  AUTH 拒绝并关闭 — 门店不一致 — accepted=false code=1008
+PASS  回执不带令牌 — 门店不一致 — token 字段=无
+PASS  AUTH 缺令牌被拒绝并关闭 — accepted=false
+PASS  AUTH 成功回执四个必带字段齐全 — type=AUTH storeId=1 bizId=2 timestamp=1796355792103
+PASS  回执门店取自账号记录而非客户端传值 — storeId=1（账号 1）
+PASS  心跳双向：服务端立即回 HEARTBEAT — type=HEARTBEAT storeId=1 bizId=9a270615-fd50-431c-9465-e3dd1a2d9a26 timestamp=1796355792160
+PASS  二次 AUTH 前置：首次 AUTH 成功 — accepted=true
+PASS  已鉴权会话再次 AUTH 立即关闭 — code=1008 reason=DUPLICATE_AUTH
+PASS  二次 AUTH 不再回执 — 新增消息 0 条
+PASS  非法 JSON 关闭连接 — code=1003
+PASS  2 号店账号 AUTH 成功且门店取自账号记录 — accepted=true storeId=2（账号 2）
+PASS  两店会话分属不同分组 — 1 号店 storeId=1，2 号店 storeId=2
+PASS  下单后收到 NEW_ORDER — orderNo=S001202612040019 桌号=I08A-85886 明细 1 行
+PASS  NEW_ORDER 四个必带字段齐全 — type=NEW_ORDER storeId=1 bizId=S001202612040019 timestamp=1796355792846
+PASS  NEW_ORDER 带订单号/桌号/清单/下单时间 — tableNo=I08A-85886 createdAt=2026-12-04T11:43:12.820994 items=1
+PASS  推送发生在事务提交之后（订单已可查） — 下单响应 orderNo=S001202612040019 与推送一致
+PASS  跨店隔离：1 号店订单不推给 2 号店（dev 真实 WS） — 2 号店会话收到 NEW_ORDER 0 条（窗口 1.5s）
+PASS  无在线会话时下单仍成功 — HTTP 200 orderNo=S001202612040020 合计 15
+PASS  空闲阶段会话 AUTH 成功 — accepted=true
+PASS  空闲 60 秒后服务端关闭会话 — 耗时 64334 ms code=1001
+PASS  关闭码与原因符合约定 — code=1001 reason=IDLE_TIMEOUT
+PASS  空分组被清理（后端日志） — 新增日志 505 字符
+
+检查项 32 条，失败 0 条
+明细证据 C:\Users\abstract\Desktop\demo1\docs\evidence\i08-ws-check.txt
+结果 PASS

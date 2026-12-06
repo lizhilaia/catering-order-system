@@ -1,0 +1,666 @@
+# M-02 · M1 变异验证（把守卫临时改回 UPDATE + EXISTS）
+# 目的：验证 lastManagerGuardRejectsSecondAfterFirstCommits 与 concurrentDisableKeepsAtLeastOneManager
+#       这两个用例，哪个真的能防回归。
+# 变异内容：仅把 AccountService.update 的守卫换回 M1 之前的单条 UPDATE + EXISTS，其余代码不动；
+#           跑完立即恢复为 SELECT … FOR UPDATE 先锁后判。
+# 命令：cd backend; REDIS_DB=1 .\mvnw.cmd -o test（工具环境拦截 -Dtest，用全量跑；本文件只反映该次运行）
+# 开始: 2026-12-04 18:54:34  结束: 2026-12-04 18:55:21  EXIT=1
+# 说明：该次运行时本机 Redis 未启动，依赖 Redis 的 22 条用例被 Assumptions 跳过（与本变异无关）；
+#       两个并发用例都走 MySQL，不受影响，结果如下。
+#
+# 结果：
+#   lastManagerGuardRejectsSecondAfterFirstCommits  → 通过（绿）。旧实现在「先提交再判」的顺序下同样安全，
+#       所以它**不是**回归防线，只锁定修复后的语义。
+#   concurrentDisableKeepsAtLeastOneManager         → 失败（红）。两个真实请求的结果是 code=[0, 5000]：
+#       旧实现死锁 → DeadlockLoserDataAccessException → 5000，而不是干净的 4001。
+#   ⇒ 端到端并发用例才是回归防线。
+
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------< com.catering:catering-backend >--------------------
+[INFO] Building catering-backend 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ catering-backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ catering-backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 127 source files with javac [debug parameters release 17] to target\classes
+[INFO] /C:/Users/abstract/Desktop/demo1/backend/src/main/java/com/catering/service/AccountService.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /C:/Users/abstract/Desktop/demo1/backend/src/main/java/com/catering/service/AccountService.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ catering-backend ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ catering-backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 13 source files with javac [debug parameters release 17] to target\test-classes
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/KdsOrderTest.java:[66,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/KdsOrderTest.java:[66,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/KdsOrderTest.java:[66,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/KdsOrderTest.java:[66,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/KdsOrderTest.java:[66,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/PushFailureIsolationTest.java:[70,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/PushFailureIsolationTest.java:[70,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/PushFailureIsolationTest.java:[70,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/PushFailureIsolationTest.java:[70,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /C:/Users/abstract/Desktop/demo1/backend/src/test/java/com/catering/PushFailureIsolationTest.java:[70,6] org.springframework.boot.test.mock.mockito �е� org.springframework.boot.test.mock.mockito.MockBean �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ catering-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.catering.AccountManagementTest
+18:54:44.185 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.catering.AccountManagementTest]: AccountManagementTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+18:54:44.316 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.catering.CateringApplication for test class com.catering.AccountManagementTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:54:47.450+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:54:47.453+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:54:47.453+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+.\mvnw.cmd : Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future re
+leases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javado
+c.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+所在位置 行:1 字符: 138
++ ... ; $env:REDIS_DB='1'; $start=Get-Date; .\mvnw.cmd -o test 2>&1 | Out-F ...
++                                           ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Mockito is curr...ockito.html#0.3:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has bee
+n appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\abstract\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17
+.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-12-04T18:54:48.879+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ����벻ƥ�� username=m02_reset_217001
+2026-12-04T18:54:48.986+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ��˺Ų����� username=m02_nobody_285003
+2026-12-04T18:54:49.047+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ����벻ƥ�� username=m02_msg_961001
+2026-12-04T18:54:49.106+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ��˺���ͣ�� username=m02_msg_961001
+2026-12-04T18:54:49.170+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ��˺Ž�ɫδ���û���ͣ�� username=m02_ghostrole_277002 roleCode=M02_GHOST_ROLE
+2026-12-04T18:54:50.247+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ��˺���ͣ�� username=m02_live_518001
+2026-12-04T18:54:51.396+08:00 ERROR 6052 --- [catering-backend] [pool-4-thread-2] c.c.common.GlobalExceptionHandler        : δ�����쳣
+
+org.springframework.dao.DeadlockLoserDataAccessException: 
+### Error updating database.  Cause: com.mysql.cj.jdbc.exceptions.MySQLTransactionRollbackException: Deadlock found when trying to get lock; try restarting transaction
+### The error may exist in com/catering/mapper/SysUserMapper.java (best guess)
+### The error may involve com.catering.mapper.SysUserMapper.update-Inline
+### The error occurred while setting parameters
+### SQL: UPDATE sys_user  SET real_name=?,phone=?,role_code=?,status=?   WHERE deleted=0     AND (id = ? AND store_id = ? AND EXISTS (SELECT 1 FROM (SELECT id FROM sys_user WHERE store_id = ? AND role_code = ? AND status = 1 AND deleted = 0 AND id <> ?) keep))
+### Cause: com.mysql.cj.jdbc.exceptions.MySQLTransactionRollbackException: Deadlock found when trying to get lock; try restarting transaction
+; Deadlock found when trying to get lock; try restarting transaction
+	at org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator.doTranslate(SQLErrorCodeSQLExceptionTranslator.java:278) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.springframework.jdbc.support.AbstractFallbackSQLExceptionTranslator.translate(AbstractFallbackSQLExceptionTranslator.java:107) ~[spring-jdbc-6.2.19.jar:6.2.19]
+	at org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:95) ~[mybatis-spring-3.0.6.jar:3.0.6]
+	at org.mybatis.spring.SqlSessionTemplate$SqlSessionInterceptor.invoke(SqlSessionTemplate.java:362) ~[mybatis-spring-3.0.6.jar:3.0.6]
+	at jdk.proxy2/jdk.proxy2.$Proxy99.update(Unknown Source) ~[na:na]
+	at org.mybatis.spring.SqlSessionTemplate.update(SqlSessionTemplate.java:249) ~[mybatis-spring-3.0.6.jar:3.0.6]
+	at com.baomidou.mybatisplus.core.override.MybatisMapperMethod.execute(MybatisMapperMethod.java:71) ~[mybatis-plus-core-3.5.19.jar:3.5.19]
+	at com.baomidou.mybatisplus.core.override.MybatisMapperProxy$PlainMethodInvoker.invoke(MybatisMapperProxy.java:161) ~[mybatis-plus-core-3.5.19.jar:3.5.19]
+	at com.baomidou.mybatisplus.core.override.MybatisMapperProxy.invoke(MybatisMapperProxy.java:103) ~[mybatis-plus-core-3.5.19.jar:3.5.19]
+	at jdk.proxy2/jdk.proxy2.$Proxy103.update(Unknown Source) ~[na:na]
+	at com.catering.service.AccountService.update(AccountService.java:195) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360) ~[spring-aop-6.2.19.jar:6.2.19]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196) ~[spring-aop-6.2.19.jar:6.2.19]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163) ~[spring-aop-6.2.19.jar:6.2.19]
+	at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380) ~[spring-tx-6.2.19.jar:6.2.19]
+	at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119) ~[spring-tx-6.2.19.jar:6.2.19]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.19.jar:6.2.19]
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:728) ~[spring-aop-6.2.19.jar:6.2.19]
+	at com.catering.service.AccountService$$SpringCGLIB$$0.update(<generated>) ~[classes/:na]
+	at com.catering.controller.AccountController.update(AccountController.java:107) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.doPut(FrameworkServlet.java:925) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:593) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.TestDispatcherServlet.service(TestDispatcherServlet.java:72) ~[spring-test-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.mock.web.MockFilterChain$ServletFilterProxy.doFilter(MockFilterChain.java:165) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.security.AuthenticationFilter.doFilterInternal(AuthenticationFilter.java:129) ~[classes/:na]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.MockMvc.perform(MockMvc.java:201) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.AccountManagementTest.perform(AccountManagementTest.java:645) ~[test-classes/:na]
+	at com.catering.AccountManagementTest.lambda$concurrentDisableKeepsAtLeastOneManager$0(AccountManagementTest.java:394) ~[test-classes/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: com.mysql.cj.jdbc.exceptions.MySQLTransactionRollbackException: Deadlock found when trying to get lock; try restarting transaction
+	at com.mysql.cj.jdbc.exceptions.SQLError.createSQLException(SQLError.java:115) ~[mysql-connector-j-9.7.0.jar:9.7.0]
+	at com.mysql.cj.jdbc.exceptions.SQLExceptionsMapping.translateException(SQLExceptionsMapping.java:114) ~[mysql-connector-j-9.7.0.jar:9.7.0]
+	at com.mysql.cj.jdbc.ClientPreparedStatement.executeInternal(ClientPreparedStatement.java:988) ~[mysql-connector-j-9.7.0.jar:9.7.0]
+	at com.mysql.cj.jdbc.ClientPreparedStatement.execute(ClientPreparedStatement.java:383) ~[mysql-connector-j-9.7.0.jar:9.7.0]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.execute(ProxyPreparedStatement.java:44) ~[HikariCP-6.3.3.jar:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.execute(HikariProxyPreparedStatement.java) ~[HikariCP-6.3.3.jar:na]
+	at org.apache.ibatis.executor.statement.PreparedStatementHandler.update(PreparedStatementHandler.java:48) ~[mybatis-3.5.19.jar:3.5.19]
+	at org.apache.ibatis.executor.statement.RoutingStatementHandler.update(RoutingStatementHandler.java:75) ~[mybatis-3.5.19.jar:3.5.19]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.apache.ibatis.plugin.Plugin.invoke(Plugin.java:61) ~[mybatis-3.5.19.jar:3.5.19]
+	at jdk.proxy2/jdk.proxy2.$Proxy194.update(Unknown Source) ~[na:na]
+	at org.apache.ibatis.executor.SimpleExecutor.doUpdate(SimpleExecutor.java:50) ~[mybatis-3.5.19.jar:3.5.19]
+	at org.apache.ibatis.executor.BaseExecutor.update(BaseExecutor.java:117) ~[mybatis-3.5.19.jar:3.5.19]
+	at org.apache.ibatis.executor.CachingExecutor.update(CachingExecutor.java:76) ~[mybatis-3.5.19.jar:3.5.19]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.apache.ibatis.plugin.Invocation.proceed(Invocation.java:61) ~[mybatis-3.5.19.jar:3.5.19]
+	at com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor.intercept(MybatisPlusInterceptor.java:104) ~[mybatis-plus-extension-3.5.19.jar:3.5.19]
+	at org.apache.ibatis.plugin.Plugin.invoke(Plugin.java:59) ~[mybatis-3.5.19.jar:3.5.19]
+	at jdk.proxy2/jdk.proxy2.$Proxy193.update(Unknown Source) ~[na:na]
+	at org.apache.ibatis.session.defaults.DefaultSqlSession.update(DefaultSqlSession.java:197) ~[mybatis-3.5.19.jar:3.5.19]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.mybatis.spring.SqlSessionTemplate$SqlSessionInterceptor.invoke(SqlSessionTemplate.java:348) ~[mybatis-spring-3.0.6.jar:3.0.6]
+	... 59 common frames omitted
+
+
+MockHttpServletRequest:
+      HTTP Method = POST
+      Request URI = /api/auth/login
+       Parameters = {}
+          Headers = [Content-Type:"application/json;charset=UTF-8", Content-Length:"43"]
+             Body = {"username":"admin","password":"Admin@123"}
+    Session Attrs = {}
+
+Handler:
+             Type = com.catering.controller.AuthController
+           Method = com.catering.controller.AuthController#login(LoginRequest)
+
+Async:
+    Async started = false
+     Async result = null
+
+Resolved Exception:
+             Type = null
+
+ModelAndView:
+        View name = null
+             View = null
+            Model = null
+
+FlashMap:
+       Attributes = null
+
+MockHttpServletResponse:
+           Status = 200
+    Error message = null
+          Headers = [Vary:"Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers", Content-Type:"application/json"]
+     Content type = application/json
+             Body = {"code":0,"message":"�����ɹ�","data":{"token":"eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGUiOiJIUV9BRE1JTiIsInN0b3JlSWQiOjAsImlhdCI6MTc5NjM4MTY5MSwiZXhwIjoxNzk2NDI0ODkxfQ._hKW8qQTMr_AIDcg_PWHvhnGHb8-eCYJhecL03MKY32DKmLV2gaNQJ_nybqysGEQ","expiresIn":43200,"expiresAt":1796424891224,"user":{"id":1,"username":"admin","realName":"�ܲ�����Ա","roleCode":"HQ_ADMIN","roleName":"�ܲ�����Ա","storeId":0,"storeName":"�ܲ�","permissions":["admin:*"],"expiresAt":null}},"timestamp":1796381691224}
+    Forwarded URL = null
+   Redirected URL = null
+          Cookies = []
+[ERROR] Tests run: 16, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 7.391 s <<< FAILURE! -- in com.catering.AccountManagementTest
+[ERROR] com.catering.AccountManagementTest.concurrentDisableKeepsAtLeastOneManager -- Time elapsed: 0.266 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
+[����ǡ��һ���ɹ�����һ�� 4001�������� 5000 / �쳣 / ��ʱ����ʵ�� code=[0, 5000]] 
+Expecting actual:
+  [0, 5000]
+to contain exactly (and in same order):
+  [0, 4001]
+but some elements were not found:
+  [4001]
+and others were not expected:
+  [5000]
+
+	at com.catering.AccountManagementTest.concurrentDisableKeepsAtLeastOneManager(AccountManagementTest.java:408)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+
+[INFO] Running com.catering.CateringApplicationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:54:52.007+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:54:52.007+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:54:52.007+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.585 s -- in com.catering.CateringApplicationTests
+[INFO] Running com.catering.CustomerBrowsingTest
+2026-12-04T18:54:52.324+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.330+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.413+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.414+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.417+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.423+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.427+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.565+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.566+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.567+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.666+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.667+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.668+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.751+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:2:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.752+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:2: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.753+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.760+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:2:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.768+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:2:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.896+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.899+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.903+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.904+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.995+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.996+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:52.997+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.203+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:361 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.218+08:00  WARN 6052 --- [catering-backend] [           main] c.catering.service.CustomerDishService   : �˿Ͷ˲�Ʒ�������ޣ��ѽض� storeId=1 categoryId=361 ����=500
+2026-12-04T18:54:54.234+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:361 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.282+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ���������ǩ��У��ʧ�� storeId=1 tableId=537
+2026-12-04T18:54:54.285+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ������������̨���ŵ겻ƥ�� storeId=999999 tableId=537
+2026-12-04T18:54:54.287+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : �ÿ������������̨���ŵ겻ƥ�� storeId=1 tableId=999999
+2026-12-04T18:54:54.319+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.324+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:0 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.400+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.401+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.402+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.409+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.411+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.427+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.427+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.428+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.431+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.433+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:cat:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.518+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.519+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.519+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.531+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.532+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.533+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.539+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.543+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.559+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.560+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.561+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.572+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.573+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.573+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.577+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.581+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.600+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.601+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.602+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.605+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.607+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:customer:dish:1:363 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+[WARNING] Tests run: 13, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 2.620 s -- in com.catering.CustomerBrowsingTest
+[INFO] Running com.catering.DishDomainTest
+2026-12-04T18:54:54.717+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:2:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.718+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:2: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.718+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.730+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:2:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.731+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:2: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.732+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.891+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:0:1:5:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:54.912+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:0:1:5:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.299+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.300+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.301+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.314+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.315+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.315+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.349+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.350+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.351+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.364+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.364+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.365+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.513+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:0:1:100:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.519+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:0:1:100:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.594+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.594+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.595+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.607+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.609+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.609+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.618+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.619+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.619+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.633+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.634+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.635+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.654+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.655+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.656+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.660+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:366:1:100:sort_asc:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.665+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:366:1:100:sort_asc:1 err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.669+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:366:1:100:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.684+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:366:1:100:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.784+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.785+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.786+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.797+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.797+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.798+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.808+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.809+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.810+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.909+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.910+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.911+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.922+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.923+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.923+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.933+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.934+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.935+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.947+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.948+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.948+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.953+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:368:1:1:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.958+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:368:1:1:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.963+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:368:2:1:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:55.967+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:368:2:1:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.069+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.070+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.071+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.083+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:2:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.084+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:2: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.084+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.093+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.094+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.094+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.105+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.106+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.107+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.210+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.211+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.211+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.222+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.223+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.223+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=��Ʒ err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.315+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�����ȡʧ�ܣ�����ֱ�����ݿ� key=catering:dish:1:list:0:1:5:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.319+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����д��ʧ�ܣ����Բ������������ݿ��� key=catering:dish:1:list:0:1:5:sort_asc:all err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.393+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/��̨�б� prefix=catering:dish:1:list: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.394+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ����ɨ��ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=����/�˿Ͷ��б� prefix=catering:customer:dish:1: err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+2026-12-04T18:54:56.394+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.DishCacheService    : ��Ʒ�������ʧ�ܣ���Ӱ��ҵ�񷵻أ� scene=���� err=org.springframework.data.redis.RedisConnectionFailureException: Unable to connect to Redis
+[WARNING] Tests run: 15, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 1.778 s -- in com.catering.DishDomainTest
+[INFO] Running com.catering.ErrorContractTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:54:56.909+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:54:56.910+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:54:56.910+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T18:54:57.126+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.service.UserService         : ��¼ʧ�ܣ����벻ƥ�� username=admin
+2026-12-04T18:54:57.193+08:00 ERROR 6052 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : δ�����쳣
+
+java.lang.IllegalStateException: deliberate
+	at com.catering.ErrorContractTest$BoomController.boom(ErrorContractTest.java:42) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.TestDispatcherServlet.service(TestDispatcherServlet.java:72) ~[spring-test-6.2.19.jar:6.2.19]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.55.jar:6.0]
+	at org.springframework.mock.web.MockFilterChain$ServletFilterProxy.doFilter(MockFilterChain.java:165) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.security.AuthenticationFilter.doFilterInternal(AuthenticationFilter.java:129) ~[classes/:na]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.setup.MockMvcFilterDecorator.doFilter(MockMvcFilterDecorator.java:162) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.mock.web.MockFilterChain.doFilter(MockFilterChain.java:132) ~[spring-test-6.2.19.jar:6.2.19]
+	at org.springframework.test.web.servlet.MockMvc.perform(MockMvc.java:201) ~[spring-test-6.2.19.jar:6.2.19]
+	at com.catering.ErrorContractTest.uncaughtException(ErrorContractTest.java:139) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:775) ~[junit-platform-commons-1.12.2.jar:1.12.2]
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:479) ~[junit-platform-commons-1.12.2.jar:1.12.2]
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:161) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:152) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:91) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:112) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:94) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:93) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:87) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:216) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:212) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:137) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69) ~[junit-jupiter-engine-5.12.2.jar:5.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54) ~[junit-platform-engine-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:201) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:170) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:94) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:59) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:142) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:58) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47) ~[junit-platform-launcher-1.12.2.jar:1.12.2]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
+
+2026-12-04T18:54:57.339+08:00  WARN 6052 --- [catering-backend] [           main] o.s.web.servlet.PageNotFound             : No mapping for GET /api/not-exist
+2026-12-04T18:54:57.339+08:00  WARN 6052 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : δƥ�䵽�ӿڣ�GET /api/not-exist
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.929 s -- in com.catering.ErrorContractTest
+[INFO] Running com.catering.KdsOrderTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:54:58.379+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:54:58.380+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:54:58.380+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.803 s -- in com.catering.KdsOrderTest
+[INFO] Running com.catering.OrderCreationTest
+[WARNING] Tests run: 17, Failures: 0, Errors: 0, Skipped: 17, Time elapsed: 0.090 s -- in com.catering.OrderCreationTest
+[INFO] Running com.catering.OrderQueryTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.679 s -- in com.catering.OrderQueryTest
+[INFO] Running com.catering.PushChannelTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:55:02.892+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:55:02.892+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:55:02.892+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T18:55:03.032+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-2] com.catering.security.JwtUtil            : �Ƿ����ƣ�JWT strings must contain exactly 2 period characters. Found: 0
+2026-12-04T18:55:03.032+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-2] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=f2764568-90cf-493a-8fb6-968351c8e36d userId=null ����storeId=908 reason=������Ч
+2026-12-04T18:55:03.040+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=03c27395-7802-47e8-b57a-f2f5d5efaefb userId=null ����storeId=908 reason=�ÿ����Ʋ�����������ͨ��
+2026-12-04T18:55:03.045+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-8] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=c4be5d34-9d78-4f57-824c-93ebc53e68d3 userId=1 ����storeId=0 reason=�ܲ��˺ű��ֲ�֧�����Ͷ���
+2026-12-04T18:55:03.050+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=f80c8d7d-caa3-4aa4-b49a-50758deb2364 userId=585 ����storeId=909 reason=�ŵ����˺Ų�һ��
+2026-12-04T18:55:03.054+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-4] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=4fc35c5a-b541-49be-ae6d-d27780033acd userId=null ����storeId=null reason=ȱ������
+2026-12-04T18:55:03.057+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-7] com.catering.push.PushWebSocketHandler   : WS AUTH ʧ�� sessionId=50d38ce0-5f16-49ac-aab2-b67f1767008b userId=null ����storeId=null reason=ȱ�� storeId
+2026-12-04T18:55:09.775+08:00  WARN 6052 --- [catering-backend] [   push-sched-2] com.catering.push.PushWebSocketHandler   : WS δ�� 5 ������� AUTH������������ر� sessionId=09af9558-4822-4399-89c7-a1aa59b4c657
+2026-12-04T18:55:09.866+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-6] com.catering.push.PushWebSocketHandler   : WS ��Ϣ�������ر����� sessionId=f2ed3576-ab8e-462c-acc3-0e8f5e99cc02 �ֽ�=90000 ����=65536
+2026-12-04T18:55:09.906+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-9] com.catering.push.PushWebSocketHandler   : �Ѽ�Ȩ�Ự�ٴ��յ� AUTH�������ر� sessionId=fe1470f3-d307-4442-a807-a8ac4f618c66 userId=599 storeId=922
+2026-12-04T18:55:09.975+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : δ��Ȩ�Ự�յ� NEW_ORDER�����Բ������ȴ� AUTH sessionId=8d2c4841-2267-4e58-abb8-368015f353e1
+2026-12-04T18:55:11.027+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS �Ƿ� JSON���ر����� sessionId=c90a99f9-9ee4-47f8-a140-c8ef4d12987e err=com.fasterxml.jackson.core.JsonParseException: Unexpected character ('��' (code 36825 / 0x8fd9)): was expecting double-quote to start field name
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]
+2026-12-04T18:55:11.033+08:00  WARN 6052 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS ��Ϣ�������ر����� sessionId=73fa8f21-be8c-46e9-919a-bd0bf1c92e2d �ֽ�=65537 ����=65536
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.160 s -- in com.catering.PushChannelTest
+[INFO] Running com.catering.PushFailureIsolationTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.022 s -- in com.catering.PushFailureIsolationTest
+[INFO] Running com.catering.PushTimingTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T18:55:11.565+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-04T18:55:11.566+08:00  WARN 6052 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-12-04T18:55:11.566+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === �������ݿ�: catering_order_test_iso ===
+2026-12-04T18:55:17.425+08:00  WARN 6052 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : ���ͻỰ���г�ʱ���رղ����� sessionId=d8f960b0-2226-443c-9fd5-17c52c53d302 userId=609 storeId=932 idleMs=2296
+2026-12-04T18:55:19.580+08:00  WARN 6052 --- [catering-backend] [   push-sched-2] com.catering.push.SessionManager         : ���ͻỰ���г�ʱ���رղ����� sessionId=ab6361c3-e476-4d8d-81a6-9cc3a692ccd1 userId=610 storeId=933 idleMs=2134
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.475 s -- in com.catering.PushTimingTest
+[INFO] Running com.catering.SessionManagerQueueTest
+2026-12-04T18:55:19.696+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.push.SessionManager         : ���Ͷ�������������ѹرգ����� type=TABLE_STATUS storeId=100 �ۼƶ���=1
+2026-12-04T18:55:19.696+08:00  WARN 6052 --- [catering-backend] [           main] com.catering.push.SessionManager         : ���Ͷ�������������ѹرգ����� type=TABLE_STATUS storeId=100 �ۼƶ���=2
+2026-12-04T18:55:19.700+08:00  WARN 6052 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : ����д��ʧ�� sessionId=bad storeId=100 err=java.io.IOException: broken pipe
+2026-12-04T18:55:19.700+08:00  WARN 6052 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : ���ͷ���ʧ�ܣ��Ƴ��ûỰ�Ҳ����� storeId=100 sessionId=bad
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.166 s -- in com.catering.SessionManagerQueueTest
+[INFO] Running com.catering.StoreAndTableTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.839 s -- in com.catering.StoreAndTableTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   AccountManagementTest.concurrentDisableKeepsAtLeastOneManager:408 [����ǡ��һ���ɹ�����һ�� 4001�������� 5000 / �쳣 / ��ʱ����ʵ�� code=[0, 5000]] 
+Expecting actual:
+  [0, 5000]
+to contain exactly (and in same order):
+  [0, 4001]
+but some elements were not found:
+  [4001]
+and others were not expected:
+  [5000]
+
+[INFO] 
+[ERROR] Tests run: 130, Failures: 1, Errors: 0, Skipped: 22
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  44.706 s
+[INFO] Finished at: 2026-12-04T18:55:21+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test) on project catering-backend: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\abstract\Desktop\demo1\backend\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

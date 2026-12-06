@@ -1,0 +1,38 @@
+%% 图名：10 桌台状态流转与谁产生谁写（I-11）
+%% 事实来源：
+%%   docs/task-book/doc1.txt 4.2 表12 L190-200（状态值/名称/颜色/写入方）
+%%   docs/README.md 7.5、7.19（I-11 开台/清台口径）
+%%   backend/.../common/DiningTableStatus.java（0~4 与颜色）
+%%   backend/.../service/PosTableService.java（开台 0→1、清台 4→0）
+%%   backend/.../service/OrderService.java markTableOrdered（I-06 直接置 2）
+%%   backend/.../service/KdsOrderService.java（结账属 I-12，未实现）
+%% 生成日期：2026-12-04
+%% 实现状态：绿色实线 = 已实现（I-11 / I-06）；橙色虚线 = 待实现（I-12）
+%% 注意：I-06 未开台桌首单直接置 2、跳过 1，与表12「首单落在未开台桌时随下单置 1」措辞不完全一致；
+%%       该差异已在 README 7.19.6 登记，本轮不改 I-06 语义。
+flowchart LR
+  S0["0 空闲 绿"]
+  S1["1 已开台 蓝"]
+  S2["2 已下单 黄"]
+  S3["3 待结账 红"]
+  S4["4 待清台 灰"]
+
+  S0 -->|"开台 0→1 I-11 table:open 持桌台行锁"| S1
+  S1 -->|"下单 I-06 下单事务置 2"| S2
+  S0 -->|"首单落在未开台桌 I-06 直接置 2 跳过 1 差异登记 7.19.6"| S2
+  S2 -->|"同状态重复下单 I-06 仍置 2"| S2
+  S2 -->|"发起结账 I-12 未实现"| S3
+  S3 -->|"结账完成 I-12 未实现"| S4
+  S4 -->|"清台 4→0 I-11 table:open 需无未结账订单"| S0
+
+  WRITER["写入方 0/1 ← I-11 开台清台 2 ← I-06 下单 3/4 ← I-12 结账"]
+  GUARD["I-11 不提供任意状态改写入口 入参只有 tableId 3/4 本轮不写不模拟业务写入"]
+  WRITER -.-> S2
+  GUARD -.-> S4
+
+  classDef done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+  classDef todo fill:#fff3e0,stroke:#e65100,stroke-dasharray:5 3,color:#bf360c
+  classDef note fill:#f5f5f5,stroke:#9e9e9e,color:#424242
+  class S0,S1,S2 done
+  class S3,S4 todo
+  class WRITER,GUARD note

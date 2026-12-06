@@ -1,0 +1,24 @@
+%% 图名：15 交班汇总与核对（I-14）
+%% 事实来源：
+%%   docs/README.md 7.22.5（窗口口径、独立新事务核对、打印三态）
+%%   backend/.../service/PosShiftService.java（open/close/summarize/REQUIRES_NEW）
+%%   sql/schema.sql shift_record（cash/online/refund/discount/order_count、status 0/1）
+%% 生成日期：2026-12-05
+%% 实现状态：已实现（I-14）；核对差异只 warn，不让交班失败
+flowchart TD
+  A["开班 POST /api/pos/shift/open"] --> B["锁 sys_user 行 FOR UPDATE"]
+  B --> C{"已有进行中班次？"}
+  C -- "是" --> C1["4004 当前已有进行中的班次"]
+  C -- "否" --> D["shift_record status=0 落库"]
+  D --> E["经营：结算写 payment_record；退款写 refund_record"]
+  E --> F["交班 POST /api/pos/shift/close"]
+  F --> G["锁班次行 FOR UPDATE"]
+  G --> H["窗口 [start, now] 汇总：现金 / 线上 / 退款(audit_at) / 优惠 / 订单数"]
+  H --> I["status=1 + end_time + 汇总落库"]
+  I --> J["独立新事务重新查库 REQUIRE_NEW"]
+  J --> K{"逐项相等？"}
+  K -- "是" --> L["matched=true"]
+  K -- "否" --> M["warn + matched=false（报表显示两组数值，不让交班失败）"]
+  L --> N["报表打印 window.print + 三态上报"]
+  M --> N
+  N --> O["operation_log：打印交班报表（不是出纸凭证）"]

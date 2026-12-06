@@ -1,0 +1,5 @@
+
+=============== 6. WS：取消收 ORDER_CANCEL、退款收 ORDER_STATUS(3→5) ===============
+PASS  取消收到 ORDER_CANCEL（带订单号与原因） — type=ORDER_CANCEL orderNo=S001202612050019 reason=WS 取消验证
+PASS  取消后桌台回退推 TABLE_STATUS(1) — tableId=112 status=1
+PASS  整单退款收到 ORDER_STATUS(3→5) — old=3 new=5
