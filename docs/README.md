@@ -1581,7 +1581,7 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 | 脚本导入出现中文乱码 | 使用 `mysql --default-character-set=utf8mb4`，并以 UTF-8 保存 SQL 文件 |
 | 顾客端 `npm install` 报 peer 冲突 | 顾客端的 `vite` 必须是 `5.2.8`（UniApp 插件约束），不要升级 |
 | 访问不存在的接口得到 HTTP 404 / code 404 | 属预期行为，本系统不使用框架默认错误页 |
-| 启动时未设置 `JWT_SECRET` | 使用默认开发密钥；**上生产前必须用环境变量覆盖** |
+| 启动时未设置 `JWT_SECRET` | 启动直接失败：`Could not resolve placeholder 'JWT_SECRET'`。该密钥没有默认值（fail-fast），按第 3 节设置 `DB_PASSWORD`、`JWT_SECRET`、`QR_SIGN_SECRET` 三项后重启 |
 | 店长访问其他门店返回 403 | 属预期行为，门店标识只从令牌解析 |
 | 菜品列表日志出现 `降级直查数据库` | Redis 未启动或超时，接口仍正常返回；需要缓存时按 4.0 启动 Redis |
 | 上传图片返回 4001「仅支持 jpg / jpeg / png」 | 按文件内容判定，改扩展名无效；请上传真实的 jpg/png |

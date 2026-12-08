@@ -5,6 +5,10 @@ import { createPinia } from 'pinia'
 import 'element-plus/theme-chalk/el-message.css'
 import 'element-plus/theme-chalk/el-message-box.css'
 import 'element-plus/theme-chalk/el-loading.css'
+// 设计 token 与全局基础样式：放在 element-plus 样式之后引入；
+// tokens.css 用 html:root 覆盖主色，特异性高于 base.css 的 :root，不依赖注入顺序。
+import './styles/tokens.css'
+import './styles/base.css'
 import { ElLoadingDirective } from 'element-plus/es/components/loading/index'
 import App from './App.vue'
 import router from './router'

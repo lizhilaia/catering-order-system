@@ -341,7 +341,7 @@ onUnmounted(() => {
 }
 
 .table-no {
-  color: #606266;
+  color: var(--el-text-color-regular);
   font-size: 14px;
 }
 
@@ -354,14 +354,14 @@ onUnmounted(() => {
   margin: 0;
   padding: 10px 16px;
   border-radius: 10px;
-  background: #fff6e0;
-  color: #8a5a00;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
   font-size: 14px;
 }
 
 .banner-error {
-  background: #fdecec;
-  color: #b02a2a;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .body {
@@ -396,7 +396,7 @@ onUnmounted(() => {
 }
 
 .counts {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 
@@ -432,7 +432,7 @@ onUnmounted(() => {
 }
 
 .order-amount {
-  color: #d64545;
+  color: var(--status-danger-fg);
   font-weight: 700;
   font-size: 17px;
 }
@@ -472,7 +472,7 @@ onUnmounted(() => {
 
 .item-name em {
   margin-left: 6px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-style: normal;
   font-size: 12px;
 }
@@ -481,7 +481,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #606266;
+  color: var(--el-text-color-regular);
   font-size: 12px;
 }
 
@@ -493,7 +493,7 @@ onUnmounted(() => {
 }
 
 .amounts dt {
-  color: #909399;
+  color: var(--el-text-color-secondary);
 }
 
 .amounts dd {
@@ -501,7 +501,7 @@ onUnmounted(() => {
 }
 
 .amounts .pay {
-  color: #d64545;
+  color: var(--status-danger-fg);
   font-size: 20px;
   font-weight: 700;
 }
@@ -551,7 +551,7 @@ onUnmounted(() => {
 }
 
 .pay-panel {
-  border: 1px dashed #d64545;
+  border: 1px dashed var(--status-danger-fg);
   border-radius: 10px;
   padding: 10px 12px;
   background: #fff8f8;
@@ -559,7 +559,7 @@ onUnmounted(() => {
 
 .pay-head {
   font-weight: 700;
-  color: #b02a2a;
+  color: var(--status-danger-fg);
 }
 
 .pay-no {
@@ -581,12 +581,12 @@ onUnmounted(() => {
 .pay-status {
   margin: 0;
   font-size: 13px;
-  color: #8a5a00;
+  color: var(--status-warning-fg);
 }
 
 .hint {
   margin: 0;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.6;
 }

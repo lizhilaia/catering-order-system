@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { Grid } from '@element-plus/icons-vue'
+
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
@@ -120,22 +123,21 @@ onMounted(async () => {
 </script>
 
 <template>
-  <el-card shadow="never">
-    <template #header>
-      <div class="page-header">
-        <span>桌台管理</span>
-        <div class="actions">
-          <el-select
-            v-if="canSwitchStore"
-            v-model="activeStoreId"
-            placeholder="选择门店"
-            class="store-switch"
-            data-testid="store-switch"
-          >
-            <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
-          </el-select>
-          <el-button v-if="canManageTable" type="primary" @click="openCreate">新增桌台</el-button>
-        </div>
+  <PageShell title="桌台管理" subtitle="桌台状态与桌码" :icon="Grid">
+    <template #actions>
+      <div class="actions">
+
+        <el-select
+        v-if="canSwitchStore"
+        v-model="activeStoreId"
+        placeholder="选择门店"
+        class="store-switch"
+        data-testid="store-switch"
+        >
+        <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+        </el-select>
+        <el-button v-if="canManageTable" type="primary" @click="openCreate">新增桌台</el-button>
+
       </div>
     </template>
 
@@ -193,17 +195,10 @@ onMounted(async () => {
         <el-button type="primary" @click="submit">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </PageShell>
 </template>
 
 <style scoped>
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
 .actions {
   display: flex;
   align-items: center;

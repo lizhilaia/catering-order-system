@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { Shop } from '@element-plus/icons-vue'
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
@@ -103,22 +106,21 @@ onMounted(load)
 </script>
 
 <template>
-  <el-card shadow="never">
-    <template #header>
-      <div class="page-header">
-        <span>门店管理</span>
-        <div class="actions">
-          <el-select
-            v-if="canSwitchStore"
-            v-model="activeStoreId"
-            placeholder="选择门店"
-            class="store-switch"
-            data-testid="store-switch"
-          >
-            <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
-          </el-select>
-          <el-button v-if="canManageStore" type="primary" @click="openCreate">新增门店</el-button>
-        </div>
+  <PageShell title="门店管理" subtitle="门店信息与营业状态" :icon="Shop">
+    <template #actions>
+      <div class="actions">
+
+        <el-select
+        v-if="canSwitchStore"
+        v-model="activeStoreId"
+        placeholder="选择门店"
+        class="store-switch"
+        data-testid="store-switch"
+        >
+        <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+        </el-select>
+        <el-button v-if="canManageStore" type="primary" @click="openCreate">新增门店</el-button>
+
       </div>
     </template>
 
@@ -180,17 +182,10 @@ onMounted(load)
         <el-button type="primary" @click="submit">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </PageShell>
 </template>
 
 <style scoped>
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
 .actions {
   display: flex;
   align-items: center;

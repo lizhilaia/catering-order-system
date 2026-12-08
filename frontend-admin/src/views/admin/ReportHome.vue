@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { DataAnalysis } from '@element-plus/icons-vue'
+
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '@/api/http'
@@ -176,10 +179,11 @@ watch([scopeValue, sort], () => {
     :data-order-count="data?.kpi.orderCount ?? 0"
     :data-gross="data?.kpi.grossRevenue ?? 0"
   >
+    <PageShell title="统计报表" subtitle="营业额、订单量与菜品排行，可按门店汇总或下钻" :icon="DataAnalysis">
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar">
         <div class="toolbar-left">
-          <strong class="title">统计报表</strong>
+          
           <el-tag v-if="data" type="info" size="small" data-testid="report-scope-tag">{{ scopeLabel() }}</el-tag>
           <span class="hint">{{ scopeHint() }}</span>
         </div>
@@ -363,6 +367,7 @@ watch([scopeValue, sort], () => {
         </el-table>
       </el-card>
     </div>
+  </PageShell>
   </div>
 </template>
 
@@ -370,7 +375,6 @@ watch([scopeValue, sort], () => {
 .report-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .toolbar {
@@ -408,7 +412,7 @@ watch([scopeValue, sort], () => {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
 }
 

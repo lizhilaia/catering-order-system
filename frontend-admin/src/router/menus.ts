@@ -1,28 +1,119 @@
+import type { Component } from 'vue'
+import {
+  Bowl,
+  CollectionTag,
+  DataAnalysis,
+  Dish,
+  Grid,
+  HomeFilled,
+  Money,
+  Shop,
+  Tickets,
+  User
+} from '@element-plus/icons-vue'
 import type { AuthUser } from '@/api/http'
 import { PERMISSIONS, minRoleLevelOf, roleLevelOf } from '@/auth/perms'
+
+export type MenuGroup = 'admin' | 'pos' | 'kds'
 
 export interface MenuNode {
   path: string
   title: string
   /** 任一满足即可显示；为空表示登录即显示 */
   permissions: string[]
+  /** 侧栏分组：管理 / 收银 / 后厨 */
+  group: MenuGroup
+  /** 侧栏图标（@element-plus/icons-vue 组件） */
+  icon: Component
 }
+
+/** 分组标题与顺序：侧栏按这个顺序渲染 */
+export const MENU_GROUPS: { key: MenuGroup; title: string }[] = [
+  { key: 'admin', title: '管理' },
+  { key: 'pos', title: '收银' },
+  { key: 'kds', title: '后厨' }
+]
 
 /**
  * 菜单配置只绑定已存在的路由，按 /api/auth/me 返回的 permissions 过滤。
- * 权限码统一取自 @/auth/perms，不写死字符串；具体业务菜单项等 I-03 有页面后再追加。
+ * 权限码统一取自 @/auth/perms，不写死字符串。
  */
 export const menuCatalog: MenuNode[] = [
-  { path: '/admin', title: '管理后台', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.STORE_MANAGE, PERMISSIONS.REPORT_VIEW] },
-  { path: '/admin/stores', title: '门店管理', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.STORE_MANAGE] },
-  { path: '/admin/tables', title: '桌台管理', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.TABLE_MANAGE] },
-  { path: '/admin/dish-categories', title: '分类管理', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW] },
-  { path: '/admin/dishes', title: '菜品管理', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW] },
-  { path: '/admin/orders', title: '订单管理', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.ORDER_VIEW] },
-  { path: '/admin/accounts', title: '员工账号', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.ACCOUNT_MANAGE] },
-  { path: '/admin/reports', title: '统计报表', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.REPORT_VIEW] },
-  { path: '/pos', title: '收银台', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.TABLE_MANAGE, PERMISSIONS.TABLE_OPEN, PERMISSIONS.ORDER_CREATE] },
-  { path: '/kds', title: '后厨看板', permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.KDS_VIEW] }
+  {
+    path: '/admin',
+    title: '管理后台',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.STORE_MANAGE, PERMISSIONS.REPORT_VIEW],
+    group: 'admin',
+    icon: HomeFilled
+  },
+  {
+    path: '/admin/stores',
+    title: '门店管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.STORE_MANAGE],
+    group: 'admin',
+    icon: Shop
+  },
+  {
+    path: '/admin/tables',
+    title: '桌台管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.TABLE_MANAGE],
+    group: 'admin',
+    icon: Grid
+  },
+  {
+    path: '/admin/dish-categories',
+    title: '分类管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW],
+    group: 'admin',
+    icon: CollectionTag
+  },
+  {
+    path: '/admin/dishes',
+    title: '菜品管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW],
+    group: 'admin',
+    icon: Dish
+  },
+  {
+    path: '/admin/orders',
+    title: '订单管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.ORDER_VIEW],
+    group: 'admin',
+    icon: Tickets
+  },
+  {
+    path: '/admin/accounts',
+    title: '员工账号',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.ACCOUNT_MANAGE],
+    group: 'admin',
+    icon: User
+  },
+  {
+    path: '/admin/reports',
+    title: '统计报表',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.REPORT_VIEW],
+    group: 'admin',
+    icon: DataAnalysis
+  },
+  {
+    path: '/pos',
+    title: '收银台',
+    permissions: [
+      PERMISSIONS.ADMIN_ALL,
+      PERMISSIONS.TABLE_MANAGE,
+      PERMISSIONS.TABLE_OPEN,
+      PERMISSIONS.ORDER_CREATE
+    ],
+    group: 'pos',
+    icon: Money
+  },
+  {
+    path: '/kds',
+    title: '后厨看板',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.KDS_VIEW],
+    group: 'kds',
+    icon: Bowl
+  }
 ]
 
 const exists = (granted: string, permission: string) =>
@@ -50,4 +141,15 @@ export function menusFor(user: AuthUser | null): MenuNode[] {
   return menuCatalog.filter(
     (node) => node.permissions.length === 0 || node.permissions.some((p) => visible(user, p))
   )
+}
+
+/**
+ * 按 MENU_GROUPS 顺序分组，空分组不返回（收银员看不到「管理」组时不留空标题）。
+ */
+export function groupedMenus(nodes: MenuNode[]): { key: MenuGroup; title: string; items: MenuNode[] }[] {
+  return MENU_GROUPS.map((group) => ({
+    key: group.key,
+    title: group.title,
+    items: nodes.filter((node) => node.group === group.key)
+  })).filter((group) => group.items.length > 0)
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { CollectionTag } from '@element-plus/icons-vue'
+
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
@@ -120,22 +123,21 @@ onMounted(async () => {
 </script>
 
 <template>
-  <el-card shadow="never">
-    <template #header>
-      <div class="page-header">
-        <span>分类管理</span>
-        <div class="actions">
-          <el-select
-            v-if="canSwitchStore"
-            v-model="activeStoreId"
-            placeholder="选择门店"
-            class="store-switch"
-            data-testid="store-switch"
-          >
-            <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
-          </el-select>
-          <el-button v-if="canManage" type="primary" @click="openCreate">新增分类</el-button>
-        </div>
+  <PageShell title="分类管理" subtitle="维护门店下的菜品分类与排序" :icon="CollectionTag">
+    <template #actions>
+      <div class="actions">
+
+        <el-select
+        v-if="canSwitchStore"
+        v-model="activeStoreId"
+        placeholder="选择门店"
+        class="store-switch"
+        data-testid="store-switch"
+        >
+        <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+        </el-select>
+        <el-button v-if="canManage" type="primary" @click="openCreate">新增分类</el-button>
+
       </div>
     </template>
 
@@ -186,17 +188,10 @@ onMounted(async () => {
         <el-button type="primary" @click="submit">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </PageShell>
 </template>
 
 <style scoped>
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
 .actions {
   display: flex;
   align-items: center;

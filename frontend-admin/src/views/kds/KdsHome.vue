@@ -175,42 +175,42 @@ onUnmounted(() => {
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 24px;
-  background: #f4f4f5;
-  color: #606266;
+  background: var(--status-info-bg);
+  color: var(--el-text-color-regular);
 }
 
 .conn .dot {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #909399;
+  background: var(--el-text-color-secondary);
 }
 
 .conn-connected {
-  background: #e9f8ec;
-  color: #2f9e44;
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 
 .conn-connected .dot {
-  background: #2f9e44;
+  background: var(--status-success-fg);
 }
 
 .conn-connecting {
-  background: #fff6e0;
-  color: #c98a00;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
 }
 
 .conn-connecting .dot {
-  background: #c98a00;
+  background: var(--status-warning-fg);
 }
 
 .conn-disconnected {
-  background: #fdecec;
-  color: #d64545;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .conn-disconnected .dot {
-  background: #d64545;
+  background: var(--status-danger-fg);
 }
 
 .top-right {
@@ -222,26 +222,26 @@ onUnmounted(() => {
 
 .store {
   font-size: 24px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .banner {
   margin: 0;
   padding: 10px 16px;
   border-radius: 10px;
-  background: #fff6e0;
-  color: #8a5a00;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
   font-size: 24px;
 }
 
 .banner-error {
-  background: #fdecec;
-  color: #b02a2a;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .banner-ok {
-  background: #e9f8ec;
-  color: #2f9e44;
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 
 .kds-filters {
@@ -257,7 +257,7 @@ onUnmounted(() => {
 
 .counts {
   font-size: 24px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .kds-main {
@@ -280,6 +280,6 @@ onUnmounted(() => {
 .history-empty {
   margin: 0;
   font-size: 24px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
 }
 </style>

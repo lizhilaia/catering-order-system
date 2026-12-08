@@ -102,7 +102,7 @@ const readyText = computed(() => formatTime(props.order.readyAt))
   min-height: 280px;
   padding: 18px 20px;
   border-radius: 14px;
-  border: 2px solid #e4e7ed;
+  border: 2px solid var(--el-border-color-light);
   border-left: 12px solid var(--tone-color);
   background: #fff;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
@@ -110,18 +110,18 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 }
 
 .tone-danger {
-  --tone-color: #d64545;
-  --tone-bg: #fdecec;
+  --tone-color: var(--status-danger-fg);
+  --tone-bg: var(--status-danger-bg);
 }
 
 .tone-warning {
-  --tone-color: #c98a00;
-  --tone-bg: #fff6e0;
+  --tone-color: var(--status-warning-fg);
+  --tone-bg: var(--status-warning-bg);
 }
 
 .tone-success {
-  --tone-color: #2f9e44;
-  --tone-bg: #e9f8ec;
+  --tone-color: var(--status-success-fg);
+  --tone-bg: var(--status-success-bg);
 }
 
 .card-head {
@@ -153,7 +153,7 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 .meta {
   margin: 0;
   font-size: 27px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .items {
@@ -180,7 +180,7 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 }
 
 .sku {
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .qty {
@@ -199,7 +199,7 @@ const readyText = computed(() => formatTime(props.order.readyAt))
   margin: 0;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #fdf6ec;
+  background: var(--status-warning-bg);
   font-size: 27px;
   overflow-wrap: anywhere;
 }
@@ -218,6 +218,6 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 
 .action-done {
   font-size: 27px;
-  color: #2f9e44;
+  color: var(--status-success-fg);
 }
 </style>

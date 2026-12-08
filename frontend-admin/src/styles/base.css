@@ -1,0 +1,126 @@
+/*
+ * 全局基础样式：只放"全站一致"的东西，页面级样式留在各 .vue 的 scoped 里。
+ * 依赖 tokens.css，必须在它之后引入（main.ts 里已保证顺序）。
+ */
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--el-text-color-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 内容区灰底：卡片白底 + 页面灰底，靠对比形成层次 */
+.el-main {
+  background: var(--bg-page);
+}
+
+/* ------------------------------------------------------------------ */
+/* Element Plus 组件微调（只改观感，不改尺寸与交互）                     */
+/* ------------------------------------------------------------------ */
+
+.el-card {
+  border-radius: var(--radius-lg);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+/* shadow="never" 的卡片保持无阴影，避免误伤收银/后厨的紧凑面板 */
+.el-card.is-never-shadow {
+  box-shadow: none;
+}
+
+.el-card__header {
+  padding: 14px 20px;
+  border-bottom-color: var(--border-subtle);
+}
+
+/* 表头：浅底 + 加粗，视觉上把"表头"和"数据行"分开 */
+.el-table th.el-table__cell {
+  background: var(--bg-subtle);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+/* 表格作为独立数据块：圆角 + 轻阴影，避免白表格直接糊在灰底上 */
+.el-table {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  background: var(--bg-surface);
+}
+
+.el-table th.el-table__cell:first-child {
+  border-top-left-radius: var(--radius-md);
+}
+
+.el-table th.el-table__cell:last-child {
+  border-top-right-radius: var(--radius-md);
+}
+
+.el-tag {
+  border-radius: var(--radius-sm);
+}
+
+.el-button {
+  font-weight: 500;
+}
+
+.el-dialog {
+  border-radius: var(--radius-lg);
+}
+
+.el-drawer__header {
+  margin-bottom: var(--space-3);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ */
+/* 滚动条：默认 16px 宽条在密集表格旁很抢眼，收细                        */
+/* ------------------------------------------------------------------ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------ */
+/* 工具类                                                              */
+/* ------------------------------------------------------------------ */
+
+/* 金额 / 数量 / 桌号等数字列：等宽数字，保证小数点对齐 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-muted {
+  color: var(--el-text-color-secondary);
+}
+
+/* 打印时不要把页面灰底带进小票 */
+@media print {
+  body {
+    background: #fff;
+  }
+}

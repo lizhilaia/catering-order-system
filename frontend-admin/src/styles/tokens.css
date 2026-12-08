@@ -1,0 +1,99 @@
+/*
+ * 设计 token：全站唯一的颜色 / 间距 / 圆角 / 阴影 / 字号来源。
+ *
+ * 选择器用 html:root（特异性 0,1,1）而不是 :root（0,1,0）：
+ * Element Plus 的 base.css 由各组件的 style/css.mjs 按需注入，顺序不固定，
+ * 同级 :root 声明谁后加载谁生效；html:root 稳定胜出，不依赖 import 顺序。
+ */
+
+/* ------------------------------------------------------------------ */
+/* 1. 品牌主色（餐饮暖橙 #e8590c）                                      */
+/* ------------------------------------------------------------------ */
+html:root {
+  --brand-50: #fff4ec;
+  --brand-100: #ffe6d5;
+  --brand-200: #ffc9a8;
+  --brand-300: #fba876;
+  --brand-400: #f78845;
+  --brand-500: #e8590c;
+  --brand-600: #d04a06;
+  --brand-700: #a83c05;
+
+  /* 覆盖 Element Plus 主色。light-3/5/7/8/9 = 与白色混合 30/50/70/80/90%，
+     dark-2 = 与黑色混合 20%，与 base.css 的生成算法一致。 */
+  --el-color-primary: #e8590c;
+  --el-color-primary-rgb: 232, 89, 12;
+  --el-color-primary-light-3: #ef8b55;
+  --el-color-primary-light-5: #f4ac86;
+  --el-color-primary-light-7: #f8cdb6;
+  --el-color-primary-light-8: #fadece;
+  --el-color-primary-light-9: #fdeee7;
+  --el-color-primary-dark-2: #ba470a;
+
+  /* 圆角：Element 默认 4px 偏硬，统一抬一档 */
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 20px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. 语义色：原先散落 134 处硬编码色，danger 有三种红、warning 有两种黄， */
+/*    统一到这一组，页面只引 token，不再写 hex。                          */
+/* ------------------------------------------------------------------ */
+html:root {
+  --status-success-fg: #2f9e44;
+  --status-success-bg: #e9f8ec;
+  --status-success-border: #c3e6cc;
+
+  --status-warning-fg: #9a5b00;
+  --status-warning-bg: #fff6e0;
+  --status-warning-border: #ffe2a8;
+
+  --status-danger-fg: #c92a2a;
+  --status-danger-bg: #fdecec;
+  --status-danger-border: #f9c9c9;
+
+  --status-info-fg: #606266;
+  --status-info-bg: #f4f4f5;
+  --status-info-border: #e4e7ed;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. 间距 / 圆角 / 阴影 / 字号 / 背景                                   */
+/* ------------------------------------------------------------------ */
+html:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+
+  /* 页面灰底 + 卡片白底，靠对比形成层次（原先整页纯白，卡片与页面糊在一起） */
+  --bg-page: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #fafafa;
+  --border-subtle: #ebeef5;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif;
+}

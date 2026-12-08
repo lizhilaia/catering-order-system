@@ -1,0 +1,100 @@
+=== I-19 前端视觉统一（2026-12-08）===
+
+一、决策（用户 2026-12-08 确认）
+  范围    全站统一升级（20 个页面 + 壳层）
+  主色    餐饮暖橙 #e8590c（覆盖 --el-color-primary 全系列）
+  图标    引入 @element-plus/icons-vue ^2.3.2（新增生产依赖，已写入 package.json）
+  深色    不做
+
+二、改动清单
+  新增  src/styles/tokens.css（设计 token，用 html:root 覆盖，特异性高于 base.css 的 :root）
+        src/styles/base.css（全局基础：页面灰底、卡片/表格/标签圆角、细滚动条、工具类、打印白底）
+        src/components/PageShell.vue（标题 + 副标题 + 图标 + 右侧操作区 + 内容区）
+        src/components/StatCard.vue（指标卡，tone 决定图标块色调）
+  壳层  App.vue 重写：深色侧栏 + 品牌区 + 图标菜单 + 管理/收银/后厨分组 + 折叠按钮；
+        header 改面包屑 + 头像 + 角色；保留原「退出」按钮与文本
+  菜单  router/menus.ts 扩展 group / icon 字段，新增 groupedMenus()；权限过滤逻辑未改
+  页面  LoginView 双栏（左品牌区 + 右表单 + 演示账号 chip）
+        AdminHome 由占位页改为工作台（欢迎横幅 + 3 张身份卡 + 快捷入口），零业务接口
+        6 个列表页 + ReportHome 套 PageShell（去掉各自复制的 .page-header）
+  配色  8 个操作屏页面共 108 处硬编码 hex 收敛到 token
+  构建  vite.config.ts 补 ElIcon/ElTooltip/ElDropdown/ElDropdownItem 映射；
+        manualChunks 新增 element-plus-icons 独立分块
+
+三、验证（原始输出）
+  1) type-check
+     > vue-tsc --noEmit
+     TYPECHECK_EXIT=0
+
+  2) vitest
+     Test Files  2 passed (2)
+          Tests  10 passed (10)
+     TEST_EXIT=0
+
+  3) build
+     dist/assets/element-plus-icons-B4HlpKlw.js   22.63 kB | gzip:  5.53 kB
+     dist/assets/index-Dz6kAA16.js                75.47 kB | gzip: 28.43 kB
+     dist/assets/vue-C1UA_fCE.js                 113.37 kB | gzip: 44.10 kB
+     dist/assets/element-plus-CmUkTWlk.js        545.25 kB | gzip: 177.92 kB
+     built in 4.59s
+     BUILD_EXIT=0
+     dist files=52  bytes=1143311
+
+  4) dist 钩子扫描（生产包应为 0）
+     __pos -> 0
+     __kds -> 0
+     __shift -> 0
+     __appErrors -> 0
+
+四、渲染验证（Edge headless + CDP，1440x900，admin 登录，11 页）
+  tokens
+    --el-color-primary   = #e8590c
+    body background      = rgb(245, 246, 248)
+    登录按钮 background   = rgb(232, 89, 12)
+  shell
+    侧栏 background       = rgb(31, 35, 41)   宽度 = 220px
+    激活菜单项 background = rgb(232, 89, 12)
+    header background    = rgb(255, 255, 255)
+    菜单项 = 10           分组标题 = 3（管理 / 收银 / 后厨）
+  逐页
+    03-stores     pageTitle=门店管理   rows=5
+    04-tables     pageTitle=桌台管理   rows=20
+    05-categories pageTitle=分类管理   rows=3
+    06-dishes     pageTitle=菜品管理   rows=14
+    07-orders     pageTitle=订单管理   rows=0（当前时间窗无订单）
+    08-accounts   pageTitle=员工账号   rows=5
+    09-reports    pageTitle=统计报表   cards=4  rows=5
+    10-pos / 11-kds 为操作屏，不套 PageShell（保留各自的大字号标题）
+  console errors
+    1 条：KDS「总部账号暂不支持后厨看板，请用门店账号登录」——预期业务限制，非缺陷
+
+五、截图
+  docs/evidence/shots-i19/01-login.png
+  docs/evidence/shots-i19/02-admin-home.png
+  docs/evidence/shots-i19/03-stores.png
+  docs/evidence/shots-i19/04-tables.png
+  docs/evidence/shots-i19/05-categories.png
+  docs/evidence/shots-i19/06-dishes.png
+  docs/evidence/shots-i19/07-orders.png
+  docs/evidence/shots-i19/08-accounts.png
+  docs/evidence/shots-i19/09-reports.png
+  docs/evidence/shots-i19/10-pos.png
+  docs/evidence/shots-i19/11-kds.png
+
+六、过程中发现并修复的问题
+  1) ReportHome 的 </PageShell> 被插到 report-page 的 </div> 之后，标签层级错位，
+     导致 dev 下动态导入失败（Failed to fetch dynamically imported module）。
+     修正为 </PageShell> 在 </div> 之前；修正后 pageTitle/subtitle/cards/rows 全部恢复正常。
+  2) 登录页 min-height:100vh + padding 未计入盒模型 → 出现纵向滚动条；加 box-sizing: border-box 后消失。
+  3) 列表页表格直接铺在灰底上、无边界 → 全局给 .el-table 加圆角 + 轻阴影 + 表头首尾圆角。
+  4) 报表 KPI 7 个排成 6+1 → 网格 minmax(180px→150px)，1440 宽下 7 个一行。
+
+七、口径说明
+  - 硬编码 hex：134 处 → 32 处。保留项：#fff(20)、深色侧栏 4 个（#1f2329/#2a2f37/#7b818a/#c9cdd4）、
+    小票打印 #000/#333/#555、零散 6 个（#f0c0c0/#fff8f8/#eceff3/#b26a00/#d8dde5）。
+  - token 引用：181 处。
+  - element-plus chunk 545.25 kB，比改前 561.31 kB 更小：壳层不再使用 el-container/aside/header/card。
+  - 图标库单独成块 22.63 kB（gzip 5.53 kB），未污染业务 chunk。
+  - 后厨屏字号口径未动：主字号 27px、桌号 42px、按钮高 64px、卡片最小宽 320px。
+  - 所有 data-testid 未改动；小票打印 @media print 未受影响（base.css 只在 print 下重置 body 背景为白）。
+  - 未做：深色模式、金额列右对齐与等宽数字（需逐页改列定义，本次未纳入）。

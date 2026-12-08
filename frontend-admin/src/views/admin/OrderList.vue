@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { Tickets } from '@element-plus/icons-vue'
+
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { storeApi, type StoreVO } from '@/api/store'
@@ -118,23 +121,22 @@ onMounted(async () => {
 </script>
 
 <template>
-  <el-card shadow="never">
-    <template #header>
-      <div class="page-header">
-        <span>订单管理</span>
-        <div class="actions">
-          <el-select
-            v-if="canSwitchStore"
-            v-model="activeStoreId"
-            placeholder="选择门店"
-            class="store-switch"
-            data-testid="store-switch"
-            @change="search"
-          >
-            <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
-          </el-select>
-          <el-button :loading="exporting" data-testid="export-btn" @click="exportCsv">导出 CSV</el-button>
-        </div>
+  <PageShell title="订单管理" subtitle="查询订单、导出与退款" :icon="Tickets">
+    <template #actions>
+      <div class="actions">
+
+        <el-select
+        v-if="canSwitchStore"
+        v-model="activeStoreId"
+        placeholder="选择门店"
+        class="store-switch"
+        data-testid="store-switch"
+        @change="search"
+        >
+        <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+        </el-select>
+        <el-button :loading="exporting" data-testid="export-btn" @click="exportCsv">导出 CSV</el-button>
+
       </div>
     </template>
 
@@ -241,17 +243,10 @@ onMounted(async () => {
         </template>
       </div>
     </el-drawer>
-  </el-card>
+  </PageShell>
 </template>
 
 <style scoped>
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
 .actions {
   display: flex;
   align-items: center;

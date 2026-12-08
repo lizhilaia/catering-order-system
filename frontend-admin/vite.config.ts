@@ -5,7 +5,7 @@ import Components from 'unplugin-vue-components/vite'
 
 
 /**
- * 模板组件 → Element Plus 深路径（37 个组件落在 25 个目录）。
+ * 模板组件 → Element Plus 深路径（41 个组件落在 28 个目录）。
  *
  * 为什么不直接用 ElementPlusResolver：它注入的是 `import { ElButton } from 'element-plus/es'`，
  * 而该主入口是 91 个组件的 re-export，实测 rollup 无法摇树（构建后 vendor 仍 924 KB，与全量一致）。
@@ -48,7 +48,11 @@ const EP_COMPONENT_PATHS: Record<string, string> = {
   ElRadioButton: 'element-plus/es/components/radio/index',
   ElCollapse: 'element-plus/es/components/collapse/index',
   ElCollapseItem: 'element-plus/es/components/collapse/index',
-  ElInputNumber: 'element-plus/es/components/input-number/index'
+  ElInputNumber: 'element-plus/es/components/input-number/index',
+  ElIcon: 'element-plus/es/components/icon/index',
+  ElTooltip: 'element-plus/es/components/tooltip/index',
+  ElDropdown: 'element-plus/es/components/dropdown/index',
+  ElDropdownItem: 'element-plus/es/components/dropdown/index'
 }
 
 /** 按需 resolver：组件与样式都走深路径；未登记的组件不自动导入（宁可构建报错也不静默拉全量）。 */
@@ -115,6 +119,10 @@ export default defineConfig({
         manualChunks(id: string) {
           if (id.includes('node_modules/element-plus')) {
             return 'element-plus'
+          }
+          // 图标库单独成块：只用到十来个图标，不该让业务 chunk 跟着图标库一起失效
+          if (id.includes('node_modules/@element-plus/icons-vue')) {
+            return 'element-plus-icons'
           }
           if (/node_modules[\\/](vue|@vue|vue-router|pinia)[\\/]/.test(id)) {
             return 'vue'

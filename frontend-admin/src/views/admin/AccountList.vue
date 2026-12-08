@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@/components/PageShell.vue'
+import { User } from '@element-plus/icons-vue'
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
@@ -238,13 +241,12 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="account-page">
-    <header class="page-head">
-      <h2>员工账号</h2>
+  <PageShell title="员工账号" subtitle="总部与门店账号、角色与启停" :icon="User">
+    <template #actions>
       <el-button type="primary" :disabled="!canManage" data-testid="create-btn" @click="openCreate">
-        新增账号
+      新增账号
       </el-button>
-    </header>
+    </template>
 
     <div class="filters">
       <el-select
@@ -409,26 +411,10 @@ onMounted(async () => {
         </el-button>
       </template>
     </el-dialog>
-  </section>
+  </PageShell>
 </template>
 
 <style scoped>
-.account-page {
-  padding: 16px;
-}
-
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.page-head h2 {
-  margin: 0;
-  font-size: 20px;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -448,7 +434,7 @@ onMounted(async () => {
 }
 
 .total-hint {
-  color: #606266;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 
@@ -459,12 +445,12 @@ onMounted(async () => {
 
 .reset-target {
   margin: 0 0 10px;
-  color: #303133;
+  color: var(--el-text-color-primary);
 }
 
 .reset-hint {
   margin: 10px 0 0;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 </style>

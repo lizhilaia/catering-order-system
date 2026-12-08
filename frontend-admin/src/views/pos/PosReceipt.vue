@@ -321,14 +321,14 @@ if (import.meta.env.DEV) {
   margin: 0;
   padding: 10px 16px;
   border-radius: 10px;
-  background: #fff6e0;
-  color: #8a5a00;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
   font-size: 14px;
 }
 
 .banner-error {
-  background: #fdecec;
-  color: #b02a2a;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .stage {
@@ -445,7 +445,7 @@ if (import.meta.env.DEV) {
 
 .hint {
   margin: 0;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.6;
 }

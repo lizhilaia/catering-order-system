@@ -281,24 +281,24 @@ function money(value: number | null | undefined): string {
 .pos-refund-page { display: flex; flex-direction: column; gap: 12px; padding: 12px; min-height: 100%; }
 .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .title { margin: 0; font-size: 20px; }
-.threshold { margin: 0; color: #606266; font-size: 12px; flex: 1 1 420px; }
+.threshold { margin: 0; color: var(--el-text-color-regular); font-size: 12px; flex: 1 1 420px; }
 .btn { min-height: 48px; }
-.banner { margin: 0; padding: 8px 12px; border-radius: 6px; background: #f0f9eb; color: #529b2e; }
-.banner-error { background: #fef0f0; color: #c45656; }
+.banner { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--status-success-bg); color: var(--el-color-success-dark-2); }
+.banner-error { background: var(--status-danger-bg); color: var(--status-danger-fg); }
 .tabs { flex: 1; }
 .lookup { display: flex; gap: 12px; margin-bottom: 12px; }
 .search { flex: 1; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
-.card { background: #fff; border: 1px solid #e4e7ed; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.card { background: #fff; border: 1px solid var(--el-border-color-light); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .card-title { margin: 0; font-size: 16px; }
 .meta { display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; margin: 0; }
-.meta dt { color: #909399; }
+.meta dt { color: var(--el-text-color-secondary); }
 .meta dd { margin: 0; }
-.sub { margin: 4px 0 0; font-size: 14px; color: #606266; }
+.sub { margin: 4px 0 0; font-size: 14px; color: var(--el-text-color-regular); }
 .items { display: flex; flex-direction: column; gap: 4px; }
 .types { margin: 0; }
 .actions { display: flex; gap: 12px; }
-.hint { margin: 0; color: #909399; font-size: 12px; }
+.hint { margin: 0; color: var(--el-text-color-secondary); font-size: 12px; }
 .pending-head { display: flex; align-items: center; justify-content: space-between; }
 @media (max-width: 1100px) {
   .grid { grid-template-columns: 1fr; }

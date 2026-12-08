@@ -273,7 +273,7 @@ onMounted(async () => {
 
 .table-no,
 .order-no {
-  color: #606266;
+  color: var(--el-text-color-regular);
   font-size: 14px;
 }
 
@@ -285,14 +285,14 @@ onMounted(async () => {
   margin: 0;
   padding: 10px 16px;
   border-radius: 10px;
-  background: #fff6e0;
-  color: #8a5a00;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
   font-size: 14px;
 }
 
 .banner-error {
-  background: #fdecec;
-  color: #b02a2a;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 .body {
@@ -326,7 +326,7 @@ onMounted(async () => {
 }
 
 .counts {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 
@@ -357,7 +357,7 @@ onMounted(async () => {
 }
 
 .dish-price {
-  color: #d64545;
+  color: var(--status-danger-fg);
   font-weight: 600;
 }
 
@@ -407,7 +407,7 @@ onMounted(async () => {
 
 .cart-meta,
 .order-total {
-  color: #d64545;
+  color: var(--status-danger-fg);
 }
 
 .cart,
@@ -426,7 +426,7 @@ onMounted(async () => {
   grid-template-columns: 1fr auto;
   gap: 4px 8px;
   padding: 8px 10px;
-  background: #fafafa;
+  background: var(--bg-subtle);
   border-radius: 8px;
 }
 
@@ -438,13 +438,13 @@ onMounted(async () => {
 .item-status {
   margin-left: 6px;
   font-style: normal;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 
 .line-amount,
 .item-amount {
-  color: #d64545;
+  color: var(--status-danger-fg);
   font-weight: 600;
 }
 
@@ -468,7 +468,7 @@ onMounted(async () => {
 }
 
 .cart-empty {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
   padding: 6px 2px;
 }
