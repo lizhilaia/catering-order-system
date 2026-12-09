@@ -33,6 +33,8 @@ const MYSQL_BIN = process.env.MYSQL_BIN || 'C:/Program Files/MySQL/MySQL Server 
 const REDIS_CLI = process.env.REDIS_CLI_BIN || 'D:/Redis/redis-cli.exe'
 const DB_NAME = process.env.DB_NAME || 'catering_order_dev'
 const REDIS_DB = process.env.REDIS_DB_NUM || '2'
+// 端口可用环境变量覆盖：默认 6379（本机 6379 被占用时用 REDIS_PORT=6380）
+const REDIS_PORT = String(process.env.REDIS_PORT || 6379)
 
 const suffix = String(Date.now()).slice(-6)
 const AREA = 'I-16 并发区'
@@ -58,7 +60,7 @@ function mysql(sql) {
 
 function redisGet(key) {
   try {
-    return execFileSync(REDIS_CLI, ['-n', REDIS_DB, 'GET', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    return execFileSync(REDIS_CLI, ['-p', REDIS_PORT, '-n', REDIS_DB, 'GET', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   } catch (error) {
     throw new Error(`redis-cli 失败: ${String(error.stderr || error.message).slice(0, 200)}`)
   }

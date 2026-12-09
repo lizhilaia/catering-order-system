@@ -1,29 +1,29 @@
-[准备] 桌台 I12A01,I12A02,I12A03,I12A04,I12A05；可售菜品 宫保鸡丁/中辣 单价 12 起库存 19
+[准备] 桌台 I12A01,I12A02,I12A03,I12A04,I12A05；可售菜品 I16时延菜592369/标准 单价 9 起库存 74
 
 =============== 1. 开台 → 前台开单 ===============
-PASS  前台开单 source=2/status=0 — orderNo=S001202612040203 source=2 status=0
+PASS  前台开单 source=2/status=0 — orderNo=S001202612090017 source=2 status=0
 PASS  开单后桌台=2（已下单） — tableStatus=2
-PASS  开单扣库存（DB） — 19→17
-PASS  开单扣库存（Redis 预扣） — redis=17
+PASS  开单扣库存（DB） — 74→72
+PASS  开单扣库存（Redis 预扣） — redis=72
 
 =============== 2. KDS 接单 → 加菜 → 改数量 / 退菜 ===============
-PASS  加菜后明细 2 行、金额重算 — items=2 total=36/36
+PASS  加菜后明细 2 行、金额重算 — items=2 total=27/27
 PASS  加菜明细继承订单状态（制作中=1） — statuses=1,1
 PASS  KDS 增量能看到新明细（改单靠整表重拉） — items=2
-PASS  改数量 1→3：库存再扣 2、金额重算 — stock=14/14 total=60
-PASS  改数量 3→1：库存回补 2 — stock=16/16 total=36
-PASS  退菜置 3、保留快照、库存回补 — itemStatus=3 total=24 stock=17
+PASS  改数量 1→3：库存再扣 2、金额重算 — stock=69/69 total=45
+PASS  改数量 3→1：库存回补 2 — stock=71/71 total=27
+PASS  退菜置 3、保留快照、库存回补 — itemStatus=3 total=18 stock=72
 PASS  退掉最后一条有效明细 → 4001（不能退成空单） — http=400 code=4001
 
 =============== 3. 出餐 → 发起结账 → 结算 ===============
-PASS  发起结账：桌台 2→3，应收合计 — tableStatus=3 unpaidTotal=24/24
+PASS  发起结账：桌台 2→3，应收合计 — tableStatus=3 unpaidTotal=18/18
 PASS  收银员赠送 → 403（不能绕过折扣上限） — http=403 msg=当前角色不允许单品赠送（仅店长及以上）
-PASS  现金结算：订单 3、桌台 4、金额同源 — order=3 table=4 total=24 discount=3 pay=21
-PASS  支付记录金额 = pay_amount、已支付恰好 1 条 — amount=21 paidRecords=1
+PASS  现金结算：订单 3、桌台 4、金额同源 — order=3 table=4 total=18 discount=2 pay=16
+PASS  支付记录金额 = pay_amount、已支付恰好 1 条 — amount=16 paidRecords=1
 PASS  二次结算 → 4004，句式带「已结账」 — http=400 code=4004 msg=订单当前为「已结账」，不允许结算
 
 =============== 4. 微信模拟支付 + 演示成功 + 幂等 ===============
-PASS  微信：待支付单、订单仍 2、桌台仍 3、内容为 MOCKPAY — payStatus=0 order=2 table=3 content=MOCKPAY:PAY17963913200346542
+PASS  微信：待支付单、订单仍 2、桌台仍 3、内容为 MOCKPAY — payStatus=0 order=2 table=3 content=MOCKPAY:PAY17968086725552917
 PASS  演示触发支付成功：支付 1、订单 3、桌台 4 — pay=1 order=3 table=4
 PASS  重复触发 mock-success 幂等 — pay=1 paidRecords=1
 

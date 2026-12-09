@@ -1,6 +1,6 @@
 WS 鉴权通过 storeId=1 bizId=3
-同状态 ORDER_STATUS: {"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612040203","timestamp":1796391319568,"orderNo":"S001202612040203","oldStatus":1,"oldStatusLabel":"制作中","newStatus":1,"newStatusLabel":"制作中"}
+同状态 ORDER_STATUS: {"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612090017","timestamp":1796808672148,"orderNo":"S001202612090017","oldStatus":1,"oldStatusLabel":"制作中","newStatus":1,"newStatusLabel":"制作中"}
 PASS  改单收到 ORDER_STATUS(old=new=制作中) — old=1 new=1
-PASS  结算收到 ORDER_STATUS(2→3) — msg={"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612040203","timestamp":1796391319909,"orderNo":"S001202612040203","oldStatus":2,"oldStatusLabel":"已出餐","newStatus":3,"newStatusLabel":"已结账"}
-PASS  发起结账收到 TABLE_STATUS(3) — tableId=81 label=待结账
-PASS  末单支付成功收到 TABLE_STATUS(4) — tableId=81 label=待清台
+PASS  结算收到 ORDER_STATUS(2→3) — msg={"type":"ORDER_STATUS","storeId":1,"bizId":"S001202612090017","timestamp":1796808672447,"orderNo":"S001202612090017","oldStatus":2,"oldStatusLabel":"已出餐","newStatus":3,"newStatusLabel":"已结账"}
+PASS  发起结账收到 TABLE_STATUS(3) — tableId=202 label=待结账
+PASS  末单支付成功收到 TABLE_STATUS(4) — tableId=202 label=待清台

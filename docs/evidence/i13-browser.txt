@@ -1,24 +1,24 @@
 
 =============== 7. 浏览器：微信模拟支付 → 双路径只自动打印一次 ===============
-PASS  微信结算后进入小票页（auto 参数已被消费） — url=/pos/receipt/233
+PASS  微信结算后进入小票页（auto 参数已被消费） — url=/pos/receipt/346
 PASS  轮询 + 演示入口双路径只自动打印一次（日志恰好 1 条） — logs=1 paid=1
 
 =============== 8. 小票 DOM 与接口逐项一致 ===============
-PASS  DOM 门店/桌号/订单号一致 — store=一号店（演示店） table=I13B01 order=S001202612040210
-PASS  DOM 合计/优惠/应收一致 — total=¥12.00 discount=-¥0.00 pay=¥12.00
+PASS  DOM 门店/桌号/订单号一致 — store=一号店（演示店） table=I13B01 order=S001202612090024
+PASS  DOM 下单/结账时间与接口一致 — created=2026-12-09 17:32:21 settled=2026-12-09 17:32:22
+PASS  页脚首次为「第 1 次打印」且时间为服务端格式 — seq=第 1 次打印 printedAt=2026-12-09 17:32:22
+PASS  DOM 合计/优惠/应收一致 — total=¥9.00 discount=-¥0.00 pay=¥9.00
 PASS  DOM 支付方式与收银员一致 — method=微信（模拟支付） cashier=李收银
-PASS  DOM 下单/结账时间与接口一致 — created=2026-12-04 22:47:46 settled=2026-12-04 22:47:47
-PASS  页脚首次为「第 1 次打印」且时间为服务端格式 — seq=第 1 次打印 printedAt=2026-12-04 22:47:47
-PASS  小票为 58mm 宽、页面无横向滚动、打印按钮 ≥48px — sheet=219 scroll=1009/1024 btn=48
+PASS  小票为 58mm 宽、页面无横向滚动、打印按钮 ≥48px — sheet=219 scroll=1024/1024 btn=48
 [截图] i13-01-receipt-auto.png
-
 =============== 9. 重打：页脚刷新为第 2 次，支付记录不变 ===============
+
 PASS  重打后页脚刷新为「第 2 次打印」 — seq=第 2 次打印
 PASS  重打后日志 2 条、支付记录仍 1 条、订单仍 3、桌台 4 — logs=2 paid=1 order=3 table=4
 [截图] i13-02-receipt-reprint.png
 
 =============== 10. BLOCKED 分支（dev 钩子构造，无头环境不可真实构造）===============
-PASS  BLOCKED 有提示且写日志（detail 含 结果=BLOCKED） — logs=3 detail=订单 S001202612040210 第3次打印 结果=BLOCKED 明细1行 合计=12.00 优惠=0.00 应收=12.00
+PASS  BLOCKED 有提示且写日志（detail 含 结果=BLOCKED） — logs=3 detail=订单 S001202612090024 第3次打印 结果=BLOCKED 明细1行 合计=9.00 优惠=0.00 应收=9.00
 [截图] i13-03-blocked.png
 =============== 11. print 媒体只输出小票 ===============
 
@@ -27,6 +27,6 @@ PASS  print 媒体下按钮/导航隐藏、小票可见 — header=hidden sheet=
 
 =============== 12. 总览「重打小票」入口（不自动打印）===============
 [截图] i13-05-overview-reprint.png
-PASS  总览补打入口直达小票页且不自动打印（日志仍 3 条） — url=/pos/receipt/233 logs=3->3
+PASS  总览补打入口直达小票页且不自动打印（日志仍 3 条） — url=/pos/receipt/346 logs=3->3
 
 [说明] 无头 Edge 不弹打印对话框：本次自动/重打均记为 PRINTED（beforeprint 已触发），BLOCKED 由 dev 钩子关闭 beforeprint 观测构造；用户取消与硬件失败不可检测，未做任何声称。

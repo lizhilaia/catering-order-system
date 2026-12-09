@@ -52,6 +52,10 @@ const AREA = 'I-12 实测'
 const TABLE_NOS = ['I12A01', 'I12A02', 'I12A03', 'I12A04', 'I12A05']
 const MYSQL_BIN = process.env.MYSQL_BIN || 'C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe'
 const REDIS_CLI = process.env.REDIS_CLI_BIN || 'D:/Redis/redis-cli.exe'
+// 端口与 db 号可用环境变量覆盖：默认 6379 / 2（与历史证据一致）。
+// 本机 6379 被占用时改用 REDIS_PORT=6380；后端 REDIS_DB 改动时用 REDIS_DB_NUM 对齐。
+const REDIS_PORT = String(process.env.REDIS_PORT || 6379)
+const REDIS_DB = String(process.env.REDIS_DB_NUM || 2)
 
 const checks = []
 const failures = []
@@ -440,6 +444,23 @@ async function phaseBrowser(ctx) {
     layout.createHeight >= 48 && layout.settleHeight >= 48)
   await screenshot('i12-01-overview-1024.png')
 
+  // ---- 保证 dev 钩子 __posOrderFill 选中的菜库存充足 ----
+  // 钩子取「菜单第一个未售罄的菜」并连加 2 件；dev 库遗留的 I-16 测试菜可能是 0 库存，
+  // 页面能加购但提交会被后端 4003 拒绝，导致后续「明细 ≥2」断言超时。先补到 10 再进页面。
+  const fillMenu = await api('/api/pos/order/menu', { token: cashierToken })
+  const fillDish = (fillMenu.dishes || []).find((dish) => !dish.soldOut)
+  if (!fillDish) {
+    throw new Error('菜单里没有未售罄的菜，无法做页面开单')
+  }
+  const fillSku = fillDish.skus.find((sku) => !sku.soldOut)
+  const fillStock = Number(mysql(`SELECT stock FROM catering_order_dev.dish_sku WHERE id = ${fillSku.id}`).trim())
+  browserLog(`钩子将选中 ${fillDish.dishName} sku=${fillSku.id} 库存=${fillStock}`)
+  if (fillStock < 5) {
+    await api(`/api/admin/dishes/${fillDish.id}/skus/${fillSku.id}/stock`, {
+      method: 'PATCH', token: managerToken, body: { stock: 10 }
+    })
+    browserLog(`已把 sku=${fillSku.id} 库存由 ${fillStock} 补到 10`)
+  }
   // ---- 开单：选中新桌台 → 开台 → 开单 ----
   await evaluate(`window.__posSelect('I12A04')`)
   await clickButton('pos-open-btn')
@@ -512,7 +533,7 @@ async function phaseBrowser(ctx) {
     settleLayout.scrollWidth <= settleLayout.innerWidth && settleLayout.submitHeight >= 48)
   await screenshot('i12-04-settle-page.png')
   await clickButton('pos-settle-submit')
-  await waitForExpression(`document.querySelector('[data-testid="pos-pay-panel"]') !== null`, 15000)
+  await waitForExpression(`document.querySelector('[data-testid="pos-pay-panel"]') !== null || location.pathname.startsWith('/pos/receipt/')`, 15000)
   const cashPay = await evaluate(`(() => ({
     status: window.__posOrderState().paymentStatus,
     order: window.__posOrderState().orderStatus,
@@ -698,7 +719,7 @@ function stockOf(skuId) {
 function redisStock(skuId) {
   try {
     const value = execFileSync(REDIS_CLI,
-      ['-n', '2', 'GET', `catering:stock:${STORE_ID}:${skuId}`], { encoding: 'utf8' }).trim()
+      ['-p', REDIS_PORT, '-n', REDIS_DB, 'GET', `catering:stock:${STORE_ID}:${skuId}`], { encoding: 'utf8' }).trim()
     return Number(value)
   } catch {
     return NaN
