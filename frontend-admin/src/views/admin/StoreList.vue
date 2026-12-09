@@ -14,7 +14,7 @@ const userStore = useUserStore()
 /** 仅总部渲染门店切换器；店长端不渲染（不是置灰禁用，禁用态仍暗示存在切换能力）。 */
 const canSwitchStore = computed(() => userStore.isHq)
 /** 写操作由权限点 store:manage 表达，最小角色 HQ_ADMIN；前端只做展示控制，服务端独立判定。 */
-const canManageStore = computed(() => userStore.hasPermission(PERMISSIONS.STORE_MANAGE))
+const canManageStore = computed(() => userStore.can(PERMISSIONS.STORE_MANAGE))
 
 const loading = ref(false)
 const stores = ref<StoreVO[]>([])

@@ -243,7 +243,7 @@ onMounted(async () => {
 <template>
   <PageShell title="员工账号" subtitle="总部与门店账号、角色与启停" :icon="User">
     <template #actions>
-      <el-button type="primary" :disabled="!canManage" data-testid="create-btn" @click="openCreate">
+      <el-button v-if="canManage" type="primary" data-testid="create-btn" @click="openCreate">
       新增账号
       </el-button>
     </template>
@@ -313,13 +313,12 @@ onMounted(async () => {
         <el-table-column label="创建时间" min-width="170">
           <template #default="{ row }">{{ formatAccountTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" min-width="230" fixed="right">
+        <el-table-column v-if="canManage" label="操作" min-width="230" fixed="right">
           <template #default="{ row }">
             <el-button
               link
               type="primary"
               :data-testid="`edit-${row.username}`"
-              :disabled="!canManage"
               @click="openEdit(row as AccountVO)"
             >
               编辑
@@ -328,7 +327,7 @@ onMounted(async () => {
               link
               type="warning"
               :data-testid="`reset-${row.username}`"
-              :disabled="!canManage || isSelf(row as AccountVO)"
+              :disabled="isSelf(row as AccountVO)"
               @click="openReset(row as AccountVO)"
             >
               重置密码
@@ -337,7 +336,7 @@ onMounted(async () => {
               link
               :type="row.status === ACCOUNT_STATUS.ENABLED ? 'danger' : 'success'"
               :data-testid="`toggle-${row.username}`"
-              :disabled="!canManage || isSelf(row as AccountVO)"
+              :disabled="isSelf(row as AccountVO)"
               @click="toggle(row as AccountVO)"
             >
               {{ row.status === ACCOUNT_STATUS.ENABLED ? '停用' : '启用' }}

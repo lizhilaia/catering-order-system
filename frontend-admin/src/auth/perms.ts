@@ -61,6 +61,13 @@ export const PERMISSION_LIST: PermissionMeta[] = [
   { code: PERMISSIONS.KDS_VIEW, label: '后厨看板', end: 'kds', minRole: 'MANAGER' }
 ]
 
+/** 角色编码常量，与后端 LoginUser.ROLE_* 一致；页面判断角色时用这里，不写死字符串。 */
+export const ROLE_CODES = {
+  CASHIER: 'CASHIER',
+  MANAGER: 'MANAGER',
+  HQ_ADMIN: 'HQ_ADMIN'
+} as const
+
 /** 角色等级，与后端 PermissionCode.Role.level() 一致：CASHIER(1) < MANAGER(2) < HQ_ADMIN(3)。 */
 export const ROLE_LEVEL: Record<MinRole, number> = {
   CASHIER: 1,

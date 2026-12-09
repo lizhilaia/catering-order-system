@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { usePosOrderStore } from '@/stores/posOrder'
 import { PAY_METHOD, PAY_METHODS, PAY_STATUS, payMethodLabel } from '@/constants/payment'
 import { ORDER_ITEM_STATUS, ORDER_STATUS } from '@/constants/orderStatus'
+import { useUserStore } from '@/stores/user'
+import { ROLE_CODES } from '@/auth/perms'
 
 /**
  * POS 结账 / 结算页（I-12，任务书 P-06、4.5、7.3）。
@@ -17,6 +19,7 @@ import { ORDER_ITEM_STATUS, ORDER_STATUS } from '@/constants/orderStatus'
 const route = useRoute()
 const router = useRouter()
 const store = usePosOrderStore()
+const userStore = useUserStore()
 
 const tableId = computed(() => Number(route.query.tableId ?? 0))
 const keyword = ref('')
@@ -44,6 +47,17 @@ const orders = computed(() => {
 const selected = computed(() => orders.value.find((order) => order.id === selectedId.value) ?? null)
 const detail = computed(() => (store.order && store.order.id === selectedId.value ? store.order : null))
 const canSettle = computed(() => selected.value?.status === ORDER_STATUS.READY)
+
+/**
+ * 单品赠送仅店长及以上：后端 PosDiscountPolicy.giftAllowed 的口径是 roleCode != CASHIER，
+ * 这里同口径判断，收银员直接不渲染勾选框（点了也会被服务端 403）。
+ */
+const canGift = computed(() => userStore.user?.roleCode !== ROLE_CODES.CASHIER)
+
+/** 折扣总额上限文案：收银员 10%、店长 30%（后端 PosDiscountPolicy 常量；POS 对总部 403 不可达）。 */
+const discountLimitText = computed(() =>
+  userStore.user?.roleCode === ROLE_CODES.MANAGER ? '30%' : '10%'
+)
 const mockPending = computed(
   () => store.payment !== null && store.payment.status === PAY_STATUS.PENDING
 )
@@ -231,7 +245,7 @@ onUnmounted(() => {
           <ul class="items">
             <li v-for="item in detail.items" :key="item.id" class="item"
                 :data-testid="`pos-settle-item-${item.id}`">
-              <label class="gift">
+              <label v-if="canGift" class="gift">
                 <el-checkbox :model-value="giftItemIds.includes(item.id)" :value="item.id"
                              :disabled="item.status === ORDER_ITEM_STATUS.REFUNDED"
                              :data-testid="`pos-gift-${item.id}`"
@@ -273,7 +287,7 @@ onUnmounted(() => {
           <span>抹零（向下取整到元）</span>
           <el-switch v-model="roundOff" size="large" data-testid="pos-roundoff" />
         </label>
-        <p class="hint">优惠上限按角色由服务端判定；发放赠送仅店长及以上。金额以服务端重算为准。</p>
+        <p class="hint">当前角色折扣上限 {{ discountLimitText }}（按角色由服务端判定）；发放赠送仅店长及以上。金额以服务端重算为准。</p>
 
         <el-button class="settle" type="primary" size="large" :loading="store.busy"
                    :disabled="!canSettle" data-testid="pos-settle-submit" @click="settle">

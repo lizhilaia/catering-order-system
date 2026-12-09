@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
 import { usePosRefundStore } from '@/stores/posRefund'
 import { useUserStore } from '@/stores/user'
+import { PERMISSIONS } from '@/auth/perms'
 import {
   REFUND_AUDIT_STATUS,
   REFUND_DIRECT_AMOUNT_LIMIT,
@@ -34,7 +35,7 @@ const selectedItemIds = ref<number[]>([])
 const reason = ref('')
 const activeTab = ref<'apply' | 'audit'>('apply')
 
-const canAudit = computed(() => userStore.can('refund:audit'))
+const canAudit = computed(() => userStore.can(PERMISSIONS.REFUND_AUDIT))
 const activeItems = computed(() =>
   (store.order?.items ?? []).filter((item) => item.status !== ORDER_ITEM_STATUS.REFUNDED)
 )

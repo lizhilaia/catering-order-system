@@ -115,7 +115,8 @@ async function exportCsv() {
 }
 
 onMounted(async () => {
-  await loadStores()
+  // 门店列表只有总部需要：收银员/店长无 store:view，调接口会 403 并中断后续加载
+  if (canSwitchStore.value) await loadStores()
   await load()
 })
 </script>

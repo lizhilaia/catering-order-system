@@ -1,0 +1,81 @@
+=== I-20 无权限操作按角色隐藏（2026-12-09）===
+
+一、问题盘点（改动前的实际状态）
+  页面级  路由守卫已按 menusFor 过滤，无权限跳 /403（无需改动）
+  菜单级  menus.ts 用 visible()（权限串 + 角色等级），已正确
+  操作级  只有 5 个页面做了判断，且口径不统一：
+          AccountList      userStore.can(ACCOUNT_MANAGE)          ← 正确口径
+          DishCategoryList userStore.hasPermission(DISH_MANAGE)    ← 只查权限串
+          DishList         userStore.hasPermission(DISH_MANAGE)    ← 只查权限串
+          StoreList        userStore.hasPermission(STORE_MANAGE)   ← 只查权限串
+          TableList        userStore.hasPermission(TABLE_MANAGE)   ← 只查权限串
+          RefundPanel      userStore.can('refund:audit')           ← 口径对，但写死字符串
+          其余 13 个页面无任何操作级判断
+
+二、口径依据（实测数据，非推测）
+  sys_role.permission（dev 库实查）：
+    CASHIER  table:open,order:create,order:settle,order:view,refund:apply,dish:view
+    MANAGER  store:view,table:manage,dish:view,dish:manage,order:view,kds:view,refund:audit,report:view
+    HQ_ADMIN admin:*
+  /api/auth/login 返回的 permissions 串与上表一致（cashier01 / manager01 实测）。
+  关键事实：MANAGER 串里没有 account:manage，但该权限点最小角色就是 MANAGER，
+            后端按等级放行 → hasPermission 会把店长误判为无权限，can() 才同口径。
+
+三、改动清单
+  1) 口径统一为 can()（权限串 + 角色等级，与后端一致）
+     DishCategoryList / DishList / StoreList / TableList：hasPermission → can
+  2) AccountList：:disabled="!canManage" → 隐藏
+     新增账号按钮加 v-if="canManage"；整个「操作」列加 v-if="canManage"；
+     按钮保留 :disabled="isSelf(row)"（不能对自己重置密码 / 停用，属业务限制不是权限）
+  3) RefundPanel：can('refund:audit') → can(PERMISSIONS.REFUND_AUDIT)
+  4) perms.ts 新增 ROLE_CODES 常量（页面判断角色不再写死字符串）
+  5) PosSettle：赠送勾选框对收银员隐藏
+     后端口径 PosDiscountPolicy.giftAllowed = roleCode != CASHIER（收银员整单赠送 → 403），
+     前端同口径：canGift = roleCode !== ROLE_CODES.CASHIER；
+     提示文案补当前角色折扣上限（收银员 10% / 店长 30%，取自 PosDiscountPolicy 常量）
+  6) 修复加载中断缺陷（本次实测发现）
+     DishList / DishCategoryList / OrderList 的 onMounted 无条件 await loadStores()，
+     而 /api/admin/stores 最小角色是 MANAGER（store:view）→ 收银员 403 → 抛错中断，
+     导致后续 loadCategories/loadDishes 不执行、表格空白。
+     改为 if (canSwitchStore.value) await loadStores()（门店列表只有总部需要）。
+
+四、未改动的部分（附理由）
+  TableOverview 的 7 个按钮（开台/清台/开单/结账/重打小票/退款/交班）：对应权限点
+    table:open / order:create / order:settle / refund:apply 最小角色都是 CASHIER，
+    而能进入 /pos 的用户等级都 ≥ CASHIER（菜单权限 ADMIN_ALL|TABLE_MANAGE|TABLE_OPEN|ORDER_CREATE），
+    因此不存在「进了页面却无权限」的角色，隐藏没有意义。
+  KdsOrderCard 接单 / 出餐：/kds 最小 MANAGER，能进页面即有权限。
+  OrderList 导出 CSV / 详情：order:view，能进页面即有权限。
+  整单折扣输入：所有收银角色可用，只是上限按角色（已在提示里写明当前上限）。
+
+五、验证（原始输出）
+  type-check EXIT=0
+  Test Files 2 passed (2) / Tests 10 passed (10)   TEST_EXIT=0
+  BUILD_EXIT=0
+
+  双角色 CDP 实测（1440x900，headless Edge，tableId=55 复用 dev 库待结账订单）：
+    cashier01（收银员）
+      /admin/accounts        → /403（守卫拦截），createBtn=false，操作列无
+      /admin/dishes          → 进入成功，rows=14，hasOpColumn=false，actionButtons=[]
+      /pos/settle            → giftVisible=false，提示「当前角色折扣上限 10%」
+    manager01（店长）
+      /admin/accounts        → 进入成功，createBtn=true，操作列存在，edit/reset/toggle 按钮齐全，rows=5
+      /admin/dishes          → 进入成功，rows=14，hasOpColumn=true，actionButtons=["新增菜品"]
+      /pos/settle            → giftVisible=true，提示「当前角色折扣上限 30%」
+
+  接口侧交叉验证（cashier01 令牌）：
+    /api/admin/stores?pageNum=1&pageSize=200   → 403
+    /api/admin/dishes?pageNum=1&pageSize=20    → 200
+    /api/admin/dish-categories?pageNum=1&pageSize=100 → 200
+    /api/admin/orders?pageNum=1&pageSize=20    → 200
+
+六、环境备注（非代码问题）
+  本轮 6379 端口被第三方进程 VeryKuai（PID 4972）占用（状态 Bound + CloseWait），
+  Redis 无法绑定 6379（bind: Permission denied）。未结束该进程，改为 Redis 监听 6380，
+  后端以 REDIS_PORT=6380 启动，验证照常完成。
+
+七、遗留
+  未提交：本次 8 个前端文件改动（AccountList / DishCategoryList / DishList / OrderList /
+  StoreList / TableList / RefundPanel / PosSettle）+ perms.ts，需提交并推送。
+  未做：自动化脚本（docs/evidence/scripts/i12-pos-order-check.mjs 等）若以收银员账号
+  点击赠送勾选框，会因元素已隐藏而失败；需改用店长账号或调整断言。

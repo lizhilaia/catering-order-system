@@ -13,7 +13,7 @@ import { TABLE_STATUS_LIST, tableStatusMeta } from '@/constants/tableStatus'
 
 const userStore = useUserStore()
 const canSwitchStore = computed(() => userStore.isHq)
-const canManageTable = computed(() => userStore.hasPermission(PERMISSIONS.TABLE_MANAGE))
+const canManageTable = computed(() => userStore.can(PERMISSIONS.TABLE_MANAGE))
 
 const loading = ref(false)
 const stores = ref<StoreVO[]>([])
