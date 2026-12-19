@@ -33,7 +33,8 @@ demo1/
 ├── sql/
 │   ├── schema.sql        建表脚本（仅 CREATE TABLE IF NOT EXISTS，不含任何删除语句）
 │   ├── init_data.sql     演示数据（2 门店 / 3 桌台 / 5 分类 / 8 菜品 / 11 规格 / 3 角色 / 4 账号）
-│   └── reset_dev.sql     开发库重置（仅限开发库，会清空数据）
+│   ├── demo_data.sql     演示增强数据（仅开发库：二号店账号、扩展桌台/菜单、22 订单、评价/退款/交班、总部菜库模板）
+│   └── reset_dev.sql     开发库重置（仅限开发库，会清空数据；依次导入 schema + init_data + demo_data）
 ├── backend/              Spring Boot 后端
 │   ├── pom.xml
 │   ├── mvnw / mvnw.cmd   Maven Wrapper
@@ -71,10 +72,12 @@ demo1/
 
 | 库名 | 用途 | 是否可写 |
 | --- | --- | --- |
-| `catering_order_dev` | 后续全部迭代的开发库，由 `reset_dev.sql` 初始化 | 可写 |
+| `catering_order_dev` | 后续全部迭代的开发库，由 `reset_dev.sql` 初始化（基础数据 + 演示增强数据） | 可写 |
+| `catering_order_test_iso` | 契约测试专用库，干净基线 = `schema.sql` + `init_data.sql`（不含演示增强数据） | 测试可写 |
 | `catering_order_legacy` | 早期演练遗留库，**保留只读**，不删、不复用、不作为基线 | 只读 |
 
 脚本、`application.yml` 与本文档统一使用 `catering_order_dev`；`catering_order_legacy` 仅供查阅历史数据，任何脚本都不应指向它。
+`catering_order_test`（历史测试库）与 `catering_order_i08_test` 已于 2026-12-18 清理删除；当前只保留开发库、测试专用库与只读归档 legacy 三座库。
 
 ### 3.1 首次导入（空库或已有库）
 
@@ -87,6 +90,12 @@ mysql -uroot -p < sql/init_data.sql
 
 脚本开头会 `CREATE DATABASE IF NOT EXISTS catering_order_dev`，无需手工建库。
 
+演示环境如需更丰富的最近一周数据，可在 `init_data.sql` 之后追加执行（**仅开发库，勿导入测试库**）：
+
+```bash
+mysql -uroot -p < sql/demo_data.sql
+```
+
 ### 3.2 开发库重置（会清空数据）
 
 ```bash
@@ -94,15 +103,17 @@ cd sql
 mysql -uroot -p < reset_dev.sql
 ```
 
-**仅限开发库 `catering_order_dev`。** 该脚本会建库（若不存在）、DROP 本库全部十四张表后重建并写入演示数据；内部用 `SOURCE schema.sql` / `SOURCE init_data.sql`，因此需在 `sql/` 目录下执行。
+**仅限开发库 `catering_order_dev`。** 该脚本会建库（若不存在）、DROP 本库全部十五张表后重建并写入演示数据；内部依次 `SOURCE schema.sql` / `SOURCE init_data.sql` / `SOURCE demo_data.sql`，因此需在 `sql/` 目录下执行。执行后开发库为「基础演示 + 演示增强」：2 门店 / 6 账号 / 10 桌台 / 11 分类 / 32 菜品 / 35 规格 / 22 订单 / 12 评价 / 2 退款 / 4 已交班记录，日期相对执行日生成（今天及近 6 天）。清理前后的表行数、逻辑校验与 40 项 API 实测见 `docs/evidence/demo-data-cleanup.txt`。
 
-### 3.3 数据表清单（14 张）
+### 3.3 数据表清单（15 张）
 
-`sys_role`、`store`、`sys_user`、`dining_table`、`dish_category`、`dish`、`dish_sku`、`biz_order`、`order_item`、`payment_record`、`refund_record`、`refund_item`、`shift_record`、`operation_log`
+`sys_role`、`store`、`sys_user`、`dining_table`、`dish_category`、`dish`、`dish_sku`、`biz_order`、`order_item`、`payment_record`、`refund_record`、`refund_item`、`shift_record`、`operation_log`、`order_review`
+
+> I-21 起：`order_review` 为新增的第 15 张表（一单至多一条评价）；`dish_category` / `dish` / `dish_sku` 各新增 `template_id` 列（总部菜库模板主键，0 表示门店自建）。开发库与测试库已同步执行迁移，`sql/schema.sql` 与 `sql/reset_dev.sql` 已更新。
 
 所有业务表均含 `store_id`、`created_at`、`updated_at`、`deleted`；金额字段统一 `decimal(10,2)`；不使用物理外键。
 
-I-02 起 `init_data.sql` 额外写入 **S002 二号店（隔离验证店）**，仅含一个桌台（B01）且不配置账号，用于验证店长跨店访问返回 403。
+I-02 起 `init_data.sql` 额外写入 **S002 二号店（隔离验证店）**，仅含一个桌台（B01）且不配置账号，用于验证店长跨店访问返回 403。**`demo_data.sql` 仅用于开发库演示**：它为二号店补上 `manager02` / `cashier02` 账号，并把两店扩展为 S001 A01–A06、S002 B01–B04 与更丰富的菜单、订单、评价、退款、交班记录和总部菜库模板；契约测试库 `catering_order_test_iso` 只导入 `schema.sql` + `init_data.sql`（2 门店 / 3 桌台 / 5 分类 / 8 菜品 / 11 规格 / 3 角色 / 4 账号），不导入 `demo_data.sql`。
 
 I-04 起两店都有独立菜单：S001 有 3 个分类（热菜/凉菜/主食）5 个菜品（多规格、售罄、已下架、双规格各一例），S002 有 2 个分类（二号店·招牌/二号店·饮品）3 个菜品。两店菜品名完全不同，用于验证「A 店桌码只显示 A 店菜品」。
 
@@ -113,9 +124,13 @@ I-04 起两店都有独立菜单：S001 有 3 个分类（热菜/凉菜/主食�
 | admin | Admin@123 | 总部管理员（HQ_ADMIN） | 总部（store_id=0） | 可跨门店 |
 | manager01 | Store@123 | 店长（MANAGER） | 一号店 S001 | 只能访问本店数据 |
 | cashier01 | Cashier@123 | 收银员（CASHIER） | 一号店 S001 | 仅收银相关权限 |
+| manager02 | Store@123 | 店长（MANAGER） | 二号店 S002 | 二号店店长（由 `demo_data.sql` 写入，仅开发库演示） |
+| cashier02 | Cashier@123 | 收银员（CASHIER） | 二号店 S002 | 二号店收银员（由 `demo_data.sql` 写入，仅开发库演示） |
 | manager_off | Store@123 | 店长（MANAGER） | 一号店 S001 | **已停用**，登录返回 4005 |
 
 口令以 BCrypt 加盐哈希存储，接口永不返回 `password`。
+
+> 登录页 `/login` 底部提供「演示账号 · 点击一键填入」：总部管理员 `admin`、店长 `manager01`、收银员 `cashier01` 三个按钮，点击后把对应用户名与口令直接写入表单（不自动提交），仅用于演示，公网部署前应移除该区块并更换全部口令。实测见 `docs/evidence/login-demo-fill.txt`（7 项）。登录页视觉升级（暖橙品牌卡、玻璃特性行、三列演示角色卡片）的桌面/移动端实测与截图见 `docs/evidence/login-ui-redesign.txt`（13 项）与 `docs/evidence/shots-login/login-1440.png`、`login-375.png`。
 
 ### 3.5 订单号规则
 
@@ -190,7 +205,7 @@ D:\Redis\redis-cli.exe -p 6379 ping    # 期望 PONG
 > **例外：下单链路 fail-closed（I-06）**。`POST /api/customer/order` 依赖 Redis 做桌台锁、库存预扣与发号，Redis 不可用时返回 **5000**，不做「无锁直连数据库」的降级——降级会让并发窗口绕过预扣，与防超卖的目标相悖。
 
 > **测试库隔离（固定规则）**：后端契约测试一律跑在独立库 `catering_order_test_iso`（`src/test/resources/application-test.yml` + 各类 `@ActiveProfiles("test")`），测试类不得继承指向开发库的数据源。开发库 `catering_order_dev` 只允许 `init_data.sql` 与手工验证写入。
-> 历史库 `catering_order_test` 已被长期无清理的测试写脏（8534 条菜品），**不再使用**；需要临时换库时用 `TEST_DB_NAME` 覆盖，不改配置文件。
+> 历史库 `catering_order_test`（曾被长期无清理的测试写脏）与 `catering_order_i08_test` 已于 2026-12-18 清理删除；需要临时换库时用 `TEST_DB_NAME` 覆盖，不改配置文件。测试专属库 `catering_order_test_iso` 的干净基线为 `schema.sql` + `init_data.sql`，不导入 `demo_data.sql`。
 > `OrderCreationTest` / `DishDomainTest` / `CustomerBrowsingTest` / `StoreAndTableTest` / `PushFailureIsolationTest` 五个类都已带 `@AfterEach`，按各自造的门店 / 桌台 / 菜品 / 分类主键或命名前缀精确清理，跑完回到初始状态（8 菜品 / 11 规格 / 5 分类 / 2 门店 / 3 桌台 / 0 订单 / 0 操作日志）。首次运行前建库并导入（把 3.1 脚本里的库名换成测试库）：
 
 ```powershell
@@ -311,6 +326,7 @@ npm run build:mp-weixin   # 小程序生产构建
 | --- | --- |
 | `POST /api/auth/login` | 登录：唯一的口令换令牌入口 |
 | `POST /api/customer/guest-token` | 扫码换访客令牌（I-05 实现；须校验二维码签名） |
+| `POST /api/pay/callback/mock` | **I-21 新增**：模拟支付回调，以 HMAC-SHA256 签名（`payNo\|timestamp`）+ 时间戳窗口鉴权，不依赖登录令牌（见 7.24） |
 | `GET /api/health` | 依赖探针：返回体不含业务数据，不做写操作 |
 | `GET /uploads/**` | **I-04 新增**：菜品图片只读访问。顾客端 `<img>` 无法携带令牌，且图片本身即公开展示内容；只映射 GET，落盘路径全部由服务端生成（UUID 文件名），静态资源解析器会把 `../` 逃逸限制在 uploads 根内 |
 | `/v3/api-docs/**` | 接口文档数据 |
@@ -318,6 +334,8 @@ npm run build:mp-weixin   # 小程序生产构建
 | 静态资源、错误页 | 不在 `/api` 之下，不经过鉴权闸门 |
 
 白名单准入标准：**只有「返回体不含任何业务数据、不做写操作」的端点才可进入**，业务接口一律不在白名单内。白名单逐条登记并注明原因，唯一来源是 `AuthenticationFilter.PUBLIC_ENDPOINTS`；新增公开路径必须同时改该清单与本节表格，并在交接卡写明理由，不接受「先放行、后补登记」。
+
+> **唯一例外（I-21）**：`POST /api/pay/callback/mock` 是模拟支付通道的服务端回调入口，无法携带员工/访客令牌，因此以 HMAC-SHA256 签名（`payNo|timestamp`）+ 300 秒时间戳窗口鉴权；未通过验签一律 403 且不写任何数据，返回体仅含支付单号、订单号与支付状态，不暴露金额与收银信息。它只推进「订单已出餐且支付单待支付」的模拟支付单，不接任何真实资金通道。
 
 ### 7.2 角色与门店隔离
 
@@ -394,6 +412,13 @@ npm run build:mp-weixin   # 小程序生产构建
 
 `sig` 由 `GET /api/admin/tables/{tableId}/qr-code` 按主键实时计算，**库里不存二维码内容**（`dining_table` 已删除 `qr_code` 列）——避免过期签名成为第二份真相。若将来打印需要缓存，缓存放 Redis 并带 TTL，不入库。签名密钥 `QR_SIGN_SECRET` 无默认值，未配置时启动失败。
 
+**管理端二维码渲染与自动弹出（2026-12-19）**：`sig` 不含时间戳，同一 `storeId|tableId` 永远算出同一签名，所以二维码**永久有效**（`dining_table` 仍不存二维码，实时计算）。管理端「桌台管理」用前端依赖 `qrcode`（`frontend-admin/package.json`）把桌码渲染成 PNG 二维码图片：
+- 列表每行「二维码」打开弹窗：门店名 + 桌号 + 区域 + 260px 二维码图片 + 扫码链接 + 「复制链接」「下载 PNG」（`桌台{桌号}-二维码.png`）。
+- **新增桌台成功后自动弹出该桌二维码**（新增接口返回的 `TableVO.qrCode` 直接使用，不再请求一次）。
+- 编码内容是顾客端 H5 完整链接：`${VITE_CUSTOMER_H5_BASE:-http://localhost:5174}/#/pages/index/index?storeId=..&tableId=..&sig=..`（H5 hash 路由，`pages/index/index` 的 `onLoad` 识别 query 后自动换访客令牌进入点餐页）；基址默认 `http://localhost:5174`，可用前端环境变量 `VITE_CUSTOMER_H5_BASE` 覆盖。
+- 永久有效的边界：改桌号/区域/人数不影响旧码（绑定 `tableId`）；删除桌台（逻辑删除，同名重建为新 id）旧码失效；更换 `QR_SIGN_SECRET` 全部旧码失效；门店停用或桌台待结账/待清台时扫码返回 4002（可用性限制，不是二维码失效）。
+- 实测（无头 Edge：弹窗渲染、jsQR 真实解码、H5 换访客令牌并拉菜单、下载 PNG 解码）见 `docs/evidence/table-qr-auto.txt`（16 项）；单测见 `frontend-admin/tests/tableQr.spec.ts`（5 条）。
+
 接口约束：只接受令牌所属门店的 `tableId`，越店返回 403；响应内容只有 `pages/menu?storeId=..&tableId=..&sig=..` 这一串，**不返回密钥，也不会返回其他门店的码**。二维码贴在桌上本就对顾客公开，真正需要保密的是 `QR_SIGN_SECRET` 本身，因此不单设权限点，沿用 `table:manage`。
 
 **密钥轮换即全部重打**：`QR_SIGN_SECRET` 一旦更换，已打印并贴出的所有桌台二维码立即失效（签名对不上，I-05 换令牌会被拒），必须重新生成并重打全部桌台码。轮换前先确认无可用的旧码，轮换窗口放在非营业时段。
@@ -420,6 +445,8 @@ I-05 的 `POST /api/customer/guest-token`（白名单、已登记）校验 `sig`
 | `table:manage` | 桌台维护 | admin | MANAGER |
 | `dish:view` | 菜品查看 | admin | CASHIER |
 | `dish:manage` | 菜品与规格维护 | admin | MANAGER |
+| `dish:template` | 总部菜库模板 | admin | HQ_ADMIN |
+| `review:view` | 评价管理 | admin | MANAGER |
 | `account:manage` | 员工账号维护 | admin | MANAGER |
 | `report:view` | 统计报表 | admin | MANAGER |
 | `order:view` | 订单查询 | admin | CASHIER |
@@ -923,15 +950,22 @@ WebAudio 振荡器（零新增依赖，`src/assets` 不放音频文件）；首�
 | 操作者 | 可见范围 | 可管理对象 | 禁止（403） |
 | --- | --- | --- | --- |
 | CASHIER | — | — | 无 `account:manage`，四个接口一律 403 |
-| MANAGER | 令牌门店 | 本店 **CASHIER** | 管 MANAGER、管他店、操作自己 |
-| HQ_ADMIN | 必须显式传 `storeId`（0 = 总部账号） | 任意门店的 MANAGER / CASHIER | 创建 HQ_ADMIN、改/停已有 HQ_ADMIN（含自己）、操作自己 |
+| MANAGER | 令牌门店；列表仅返回本店员工账号（当前 CASHIER，不含店长/总部） | 本店 **CASHIER**（收银员等员工账号） | 查看/管理 MANAGER 或 HQ_ADMIN、管他店、操作自己、筛选非员工角色 |
+| HQ_ADMIN | 必须显式传 `storeId`（0 = 总部账号；门店 = 该店全部账号，收银员只读） | 任意门店的 **MANAGER**（新增/编辑/停用启用/重置） | 新增或操作 CASHIER、创建/改/停 HQ_ADMIN（含自己）、操作自己、把店长降级为收银员 |
 
 通用约束：
 
-- **不能停用或降级该门店最后一名启用中的 MANAGER**（`store_id=0` 的总部账号不参与这条）；
+- **严格分层（2026-12-18）**：总部管理员只管理店长账号，店长只管理本店收银员等员工账号，不允许越级或跨店管理；
+  角色分配同口径——总部只能分配 `MANAGER`，店长只能分配 `CASHIER`；总部把店长降级为收银员同样 403；
+- **「其他员工账号」的扩展点**：当前角色体系只有 `HQ_ADMIN / MANAGER / CASHIER`，店长可管理的员工角色集合为后端
+  `AccountService.STAFF_ROLES`（当前 `{CASHIER}`）；后续新增低于 `MANAGER` 的员工岗位角色时纳入该集合即可自动归店长管理；
+- **列表可见性**：店长只看到本店员工账号（不展示店长/总部账号，`roleCode` 仅允许筛 `CASHIER`）；总部可选门店查看该店全部
+  账号（店长行可操作、收银员行只读，前端只展示「由门店店长管理」提示）；
+- **不能停用该门店最后一名启用中的 MANAGER**（`store_id=0` 的总部账号不参与这条）；
 - 按 id 操作的接口在服务层校验归属（路径里没有 storeId，`StoreScopeInterceptor` 管不到），复用 `DishStoreGuard.assertOwned`；
 - 角色只允许 `MANAGER` / `CASHIER`，且 `sys_role` 里必须存在并启用；
 - 用户名 4~32 位字母数字下划线、全局唯一；密码 8~32 位且同时含字母与数字。
+- 严格分层实测：`docs/evidence/account-hierarchy-check.txt`（接口 20/20）、`docs/evidence/account-hierarchy-ui.txt`（页面 12 项）；契约用例见 `AccountManagementTest.hqManagesManagersOnly` / `managerListsAndManagesOwnStoreStaffOnly`。
 
 #### 7.17.2 错误码口径
 
@@ -939,12 +973,12 @@ WebAudio 振荡器（零新增依赖，`src/assets` 不放音频文件）；首�
 
 | 码 | 含义 | 本轮的场景 |
 | --- | --- | --- |
-| 403 | 当前操作者不被允许对该目标执行该动作 | 跨店（他店 storeId 或他店账号 id）、越级（店长管 MANAGER / 建 MANAGER）、操作自己（停用 / 改角色 / 重置密码）、目标账号是 HQ_ADMIN（含总部自己） |
-| 4001 | 请求本身不合法或与业务规则冲突 | 用户名重复、密码不合规、roleCode 不在 {MANAGER, CASHIER, HQ_ADMIN} 内、角色未配置或已停用、status 非法、pageNum/pageSize 越界、总部缺 storeId、门店不存在、**该门店最后一名启用店长不可停用** |
+| 403 | 当前操作者不被允许对该目标执行该动作 | 跨店（他店 storeId 或他店账号 id）、越级（总部管/建收银员、店长查看/管/建 MANAGER、总部把店长降级、店长筛选店长/总部角色）、操作自己（停用 / 改角色 / 重置密码）、目标账号是 HQ_ADMIN（含总部自己） |
+| 4001 | 请求本身不合法或与业务规则冲突 | 用户名重复、密码不合规、roleCode 不在 {MANAGER, CASHIER, HQ_ADMIN} 内、角色未配置或已停用、status 非法、pageNum/pageSize 越界、总部缺 storeId、门店不存在、**该门店最后一名启用店长不可停用**（降级角色会先被严格分层 403 拦下） |
 | 404 | 账号 id 不存在 | `PUT` / `reset-password` 传了不存在的 id |
 
 「操作自己」判在「目标账号角色」之前，所以店长停用自己会得到「不能停用自己的账号」，
-而不是容易误导的「店长只能管理收银员账号」。
+而不是容易误导的「店长只能管理本店收银员等员工账号」。
 
 #### 7.17.3 密码与停用语义
 
@@ -960,7 +994,7 @@ WebAudio 振荡器（零新增依赖，`src/assets` 不放音频文件）；首�
 
 #### 7.17.4 最后一名店长：先锁后判（`SELECT … FOR UPDATE` 当前读）
 
-停用店长、或把店长降级为收银员时，先在**同一事务**里把本店全部启用店长加锁读出，再判「是否还有别人」，
+停用店长时，先在**同一事务**里把本店全部启用店长加锁读出，再判「是否还有别人」
 最后执行普通 UPDATE，锁保持到事务提交（`@Transactional`）：
 
 ```sql
@@ -1152,7 +1186,7 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 
 对应任务书 3.3 P-04/P-05/P-06、4.1 表11、4.4、4.5、6.1、7.3；提示词包 §2.12。
 本轮实现前台开单（source=2）、改单（加菜 / 加减数量 / 退菜 / 改备注）、优惠（整单折扣 / 单品赠送 / 抹零）、
-发起结账与结算（现金/银行卡即时、微信/支付宝模拟支付单 + 轮询 + 演示入口）、支付记录与桌台 3/4 写入。
+结算（管理端一键结算，后端自动补做发起结账 2→3；现金/银行卡即时、微信/支付宝模拟支付单 + 轮询 + 演示入口）、支付记录与桌台 3/4 写入。
 打印（I-13）、退款与交班（I-14）、整单取消（I-14）、C-07 合并结算（待排）、任何真实支付通道均不做。
 
 #### 7.20.1 接口与权限
@@ -1167,8 +1201,8 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 | PATCH | `/api/pos/order/{orderId}/items/{itemId}` | `order:create` | 改数量（传目标值，≥1） |
 | POST | `/api/pos/order/{orderId}/items/{itemId}/return` | `order:create` | 退菜（明细置 3，保留快照） |
 | PATCH | `/api/pos/order/{orderId}` | `order:create` | 改整单备注 |
-| POST | `/api/pos/order/checkout` | `order:settle` | 发起结账：桌台 2→3，要求该桌所有未结账单都已出餐 |
-| POST | `/api/pos/order/{orderId}/settle` | `order:settle` | 结算：订单 2→3；现金/银行卡即时，微信/支付宝落待支付模拟单 |
+| POST | `/api/pos/order/checkout` | `order:settle` | 发起结账（兼容保留）：桌台 2→3，要求该桌所有未结账单都已出餐；管理端已隐藏按钮，点击结算时后端自动补做 |
+| POST | `/api/pos/order/{orderId}/settle` | `order:settle` | 结算（一键）：订单 2→3；桌台 2 已下单时在同一事务内自动补做发起结账 2→3（未全部出餐 4002「仍有 N 张订单未出餐」）；现金/银行卡即时，微信/支付宝落待支付模拟单 |
 | GET | `/api/pos/pay/{payNo}` | `order:settle` | 轮询支付状态（只读） |
 | POST | `/api/pos/pay/{payNo}/mock-success` | `order:settle` | **演示**触发模拟支付成功（UI 标注模拟，不接真实通道） |
 
@@ -1188,7 +1222,9 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 
 #### 7.20.3 桌台 3 / 4 的聚合规则
 
-- 发起结账：桌台必须 **2 已下单**；该桌存在未结账订单且**全部为 2 已出餐**；否则 4002。成功后 2→3。
+- 一键结算（2026-12-19 方案 A）：管理端「发起结账」按钮已隐藏，收银员选中未结账订单直接点右侧「结算」即可。桌台仍为 **2 已下单** 时，后端在**同一事务、同一把桌台行锁**内自动补做发起结账：校验该桌存在未结账订单且**全部为 2 已出餐** → 桌台 2→3 → 记「发起结账」日志（detail 含「2→3（结算时自动发起结账）」）→ 推 `TABLE_STATUS(3)`，随后继续结算。
+- 未全部出餐：桌台 2 时直接结算返回 4002「桌台当前为「已下单」，仍有 N 张订单未出餐，不允许结算」，桌台与订单均不改动；桌台已为 3 待结账且订单未出餐仍按订单口径 4004。管理端「结算」按钮对未出餐订单也可点击，以展示后端提示。
+- 其他桌台状态：0 空闲 / 1 已开台 / 4 待清台直接结算一律 4002，不自动开台或清台。`POST /api/pos/order/checkout` 接口保留兼容（现有脚本/联调仍可调用）；自动发起结账后若结算失败（如折扣超限 403），整笔事务回滚，桌台保持 2 且不留日志/推送。
 - 支付成功：订单 2→3 后，若该桌已无 `status ∈ {0,1,2}` 的订单，桌台 3→4；仍有未结账单则保持 3。
 - 同桌多单（I-06 允许，dev 现场存在）按整桌聚合判断，但**结算逐单进行**；C-07「合并同一订单分别结算」待排。
 - 并发：发起结账/结算先锁桌台行再锁订单行；改单只锁订单行，任何路径都不锁桌台行（避免成环）。
@@ -1216,8 +1252,8 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 - 微信 / 支付宝：`settle` 生成 `payment_record(status=0)` 与 `pay_no`，返回 `mockContent = MOCKPAY:<payNo>`；
   订单保持 2、桌台保持 3；前端 1.5 秒轮询、120 秒超时（`constants/payment.ts` 常量）。
 - 「演示：触发支付成功」按钮在 UI 上明确标注「模拟」；`mock-success` 幂等，订单已结算时返回 200 并把残留待支付单置 2。
-- **项目级偏离**：doc1 4.5 要求前端展示二维码，但本项目没有任何二维码图片生成能力
-  （后端无 zxing/qrcode，`/qr-code` 返回内容字符串；前端无 qrcode 依赖，I-03 桌台二维码用文本展示）。
+- **项目级偏离**：doc1 4.5 要求前端展示二维码，但本项目没有任何二维码图片生成能力（2026-12-19 起管理端为桌台二维码引入前端 `qrcode` 依赖并渲染图片，但模拟支付的 `MOCKPAY` 仍按文本展示）
+  （后端无 zxing/qrcode，`/qr-code` 返回内容字符串；前端 `qrcode` 依赖仅用于桌台二维码）。
   因此本轮同样只展示 `MOCKPAY:<payNo>` 文本，不生成可扫码图片、不含任何真实支付链接；
   I-16 素材盘点时再决定是否补渲染（需新增依赖，需单独批准）。
 
@@ -1252,7 +1288,7 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 - 单品赠送无独立字段：不改 schema，赠送只体现在 `discount_amount` 与 operation_log，
   I-07 详情看不到「哪行是赠品」；需要加列时单独批准。
 - `opened_by/opened_at` 仍未落列（I-11 起登记），操作人与服务人员在 operation_log。
-- 真实支付通道未接入；二维码只展示文本（见 7.20.5）。
+- 真实支付通道未接入（模拟支付仍以 MOCKPAY 文本展示，见 7.20.5）；桌台二维码已在管理端渲染为图片（见 7.6）。
 - 真实局域网断网未验；POS 结算页只做前端轮询超时。
 
 #### 7.20.9 关键操作日志
@@ -1263,11 +1299,11 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 
 #### 7.20.10 证据
 
-`docs/evidence/i12-pos-order.md`、`i12-run.txt`（41 项）、`i12-http-check.txt`、`i12-ws-check.txt`、
-`i12-browser.txt`、`i12-kds-silent.txt`（KDS 静默增量 5/5）、`i12-test-run.txt`（175 条）、`i12-typecheck.txt`、
+`docs/evidence/i12-pos-order.md`、`i12-run.txt`（43 项，2026-12-19 已适配「隐藏发起结账按钮 + 未出餐提示 + 直接结算」）、`i12-http-check.txt`、`i12-ws-check.txt`、
+`i12-browser.txt`、`i12-kds-silent.txt`（KDS 静默增量 5/5）、`i12-test-run.txt`（历史 I-12 记录 175 条）、`i12-typecheck.txt`、
 `shots-i12/`（8 张：POS 7 + KDS 1）、可复用脚本 `docs/evidence/scripts/i12-pos-order-check.mjs` 与
 `docs/evidence/scripts/i12-kds-silent-check.mjs`。
-契约测试新增 24 条（PosOrderTest 12 + PosSettleTest 12），全量 175 条绿；dev 实测 41 项 + KDS 静默增量只读验证 5 项，均 0 失败。
+契约测试：PosOrderTest 12 + PosSettleTest 14（2026-12-19 改为 14 条，含桌台 2 自动发起结账、未出餐提示、回滚与同桌多单）；最新全量 251 条绿（`docs/evidence/i21-backend-test.txt`）。dev 实测 43 项 + KDS 静默增量只读验证 5 项，均 0 失败。
 ### 7.21 POS 小票打印（I-13）
 
 对应任务书 3.3 P-07、4.6 表13、10.2、10.3 第 5 步、提示词包 §2.13。
@@ -1573,6 +1609,26 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 可复用脚本 `docs/evidence/scripts/i15-report-check.mjs`（口令走环境变量）。
 图表素材：`docs/diagrams/16-report-metrics.mmd`（指标口径与数据来源 + 两条恒等式）。
 
+### 7.24 I-21 能力补齐（支付回调模拟 / 订单评价 / 后厨制作单 / 总部统一菜库 / 并发压测）
+
+**新增接口与页面**
+
+| 能力 | 接口 / 页面 | 关键口径 |
+| --- | --- | --- |
+| 模拟支付回调 | `POST /api/pay/callback/mock`（公开，签名鉴权） | 入参 `payNo` + `timestamp`（毫秒）+ `sign`；签名 = Base64Url(HMAC-SHA256(`payNo\|timestamp`, 密钥))，密钥 `PAY_CALLBACK_SECRET`（未设回退 `QR_SIGN_SECRET`）；时间戳窗口 300 秒；仅订单已出餐(2)且支付单待支付(0)可推进为支付单已支付(1)、订单已结账(3)、桌台待清台(4)；重复回调 200 当前状态且不重复写日志；签名错 403；时间戳过期 4001；支付单已关闭/订单状态不允许 4004；未知支付单 404。不接真实资金通道 |
+| 订单评价（顾客端） | `POST /api/customer/order/{orderNo}/review`、`GET /api/customer/order/{orderNo}/review`；H5 页面 `pages/review/review`、订单进度页「用餐评价」面板 | 仅已结账(3)订单可评（否则 4004）；评分 1–5 星、内容可选 ≤500 字；一单一条（`uk_review_order`），重复 4001「该订单已评价」；订单号 + 令牌门店 + 令牌桌台三重校验，不一致统一 4001「订单不存在」 |
+| 订单评价（后台） | `GET /api/admin/reviews`（`review:view`，最小角色 MANAGER）；后台页面 `/admin/reviews`「评价管理」 | 门店口径同订单列表：总部传 `storeId`、店长本店；支持评价时间区间、评分筛选、分页上限 100。评价管理与桌台管理交给各门店店长负责，总部管理员后台菜单/路由对两项隐藏（`hiddenForRoles: [HQ_ADMIN]`）；收银员无 `review:view` 调评价列表 403 |
+| 后厨制作单 | `GET /api/kds/order/{id}/ticket`、`POST /api/kds/order/{id}/ticket/log`（`kds:view`）；后厨卡片「打印制作单」→ 页面 `/kds/ticket/:orderId` | 仅待接单(0)/制作中(1)可打印；只含有效明细（已退不显示）且不含金额；打印记录写 `operation_log`（「打印制作单 / 重打制作单」），可观测三态 PRINTED/BLOCKED/ERROR；不改变订单状态；门店只从令牌取，带 storeId 4001、总部/收银员 403；80mm 浏览器打印，无硬件/取消检测 |
+| 总部统一菜库 | 模板维护复用 `/api/admin/dishes`、`/api/admin/dish-categories`（`storeId=0`，仅总部）；下发 `POST /api/admin/dish-templates/publish`（`dish:template`，仅 HQ_ADMIN）；菜品管理页门店选择器新增「总部菜库（模板）」与「下发到门店」按钮 | 模板存于 `store_id=0` 的启用分类/菜品/规格；下发按 `template_id` 幂等，首次可按同名认领门店既有菜；覆盖名称/分类/基础价/单位/简介/图片/排序/规格名与加价；**保留门店上下架状态与库存**；新建规格用 `defaultStock`（缺省 100）；门店自建项不受影响；再次下发只更新不重复建菜 |
+| 数据库变更 | `sql/schema.sql`、`sql/reset_dev.sql` | 新增 `order_review` 表（第 15 张）；`dish_category`/`dish`/`dish_sku` 各加 `template_id` 列与 `(store_id, template_id, deleted)` 索引；开发库与测试库已迁移 |
+
+**验证证据（2026-12-18）**
+
+- 后端全量：`docs/evidence/i21-backend-test.txt` — **247 通过 / 0 失败 / 0 跳过**，真实编译 205 主源码 + 25 测试源码（新增 `PaymentCallbackTest` 9、`OrderReviewTest` 5、`KdsTicketTest` 4、`DishTemplateTest` 4，合计 22 条）。
+- 短时高并发压测：`docs/evidence/i21-load-test.txt` — 库存充足（初始 5000）、每请求独立桌台+独立幂等键、localhost 单机；50 / 100 / 200 / 400 并发共 **750 请求全部成功（成功率 100%）**；订单号无重复、DB 订单数 = 成功数、DB 库存 = 初始 − 成功数、Redis 预扣键 = DB 库存；延迟 P95 分别为 323 / 686 / 1353 / 2810 ms。**非长时间压测**（8h 长跑见 i16 证据）。
+- 端到端 API 实测：`docs/evidence/i21-feature-check.txt` — **55 项全过**：支付回调 10 个样本处理时延 min 9.3 / P50 10.3 / P95 26.0 / max 26.0 ms（均 < 2000ms），幂等/签名/时间戳/状态分支全过；评价、制作单、总部菜库下发/覆盖/权限全过。
+- 前端：`frontend-admin` type-check `EXIT=0`、vitest 10/10、build `EXIT=0`；`frontend-customer` type-check `EXIT=0`、`build:h5` 与 `build:mp-weixin` 均 `EXIT=0`。
+- 汇总登记：`docs/evidence/i21-enhancements.md`。
 ## 8. 常见问题
 
 | 现象 | 处理 |

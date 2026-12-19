@@ -1,0 +1,14 @@
+﻿PASS  桌面 1440 无横向滚动 — scrollWidth=1440 innerWidth=1440
+PASS  演示账号 3 张角色卡片同排三列 — [611,611,611]
+PASS  演示角色顺序为 总部管理员/店长/收银员 — ["总部管理员","店长","收银员"]
+PASS  左侧 3 条卖点为玻璃特性行且带图标 — points=3 icons=3
+PASS  输入框高度 ≥44px、登录按钮高度 ≥44px — inputs=44,44 btn=44
+PASS  点击「店长」卡片填入 manager01 / Store@123 — {"u":"manager01","p":"Store@123"}
+PASS  填入后有提示反馈 — 已填入店长演示账号：manager01
+PASS  填入后点击登录成功跳转 — /pos
+PASS  移动端 375 无横向滚动、卡片未溢出屏幕 — {"scrollWidth":375,"innerWidth":375,"panelLeft":16,"panelRight":359,"chipTops":[605,671,737],"uniqueTops":3,"pointsHidden":true}
+PASS  移动端演示账号卡片纵向单列 — [605,671,737]
+PASS  移动端隐藏左侧卖点行，品牌区紧凑
+PASS  控制台 0 错误 — no console errors
+PASS  截图已保存 login-1440.png / login-375.png
+合计 13 通过 / 0 失败

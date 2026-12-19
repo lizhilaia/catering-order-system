@@ -1,0 +1,8 @@
+﻿PASS  登录页渲染演示账号区块
+PASS  演示账号按钮 3 个（总部管理员/店长/收银员） — ["总部管理员 admin","店长 manager01","收银员 cashier01"]
+PASS  点击「店长」直接填入 manager01 / Store@123 — {"u":"manager01","p":"Store@123"}
+PASS  填入后有提示反馈 — 已填入店长演示账号：manager01
+PASS  切换点击「收银员」覆盖为 cashier01 / Cashier@123 — {"u":"cashier01","p":"Cashier@123"}
+PASS  填入后点击登录成功跳转（不再停留在 /login） — /pos
+PASS  控制台 0 错误 — no console errors
+合计 7 通过 / 0 失败
