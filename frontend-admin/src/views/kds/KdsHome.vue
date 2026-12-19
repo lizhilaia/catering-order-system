@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useKdsStore } from '@/stores/kds'
 import KdsOrderCard from '@/components/KdsOrderCard.vue'
 import { KDS_FILTERS, type KdsFilter } from '@/constants/kds'
+import { KITCHEN_AUTO_QUERY } from '@/constants/kitchen'
+import type { KdsOrder } from '@/api/kds'
 
 /**
  * 后厨看板（I-09，任务书 3.2 K-01~K-06）。
@@ -13,8 +16,14 @@ import { KDS_FILTERS, type KdsFilter } from '@/constants/kds'
  *   - 主字号 27px（CSS 用 px 时 20pt ≈ 26.67px），桌号 42px，操作按钮高 64px
  *   - 已出餐 5 分钟后由 store 的分区逻辑移入下方历史区（历史区常驻可见、可折叠）
  */
+const router = useRouter()
 const userStore = useUserStore()
 const kds = useKdsStore()
+
+/** 打印制作单：进入 80mm 制作单页并自动调起一次浏览器打印（失败可手动重打）。 */
+function openTicket(order: KdsOrder): void {
+  void router.push({ path: `/kds/ticket/${order.id}`, query: { auto: KITCHEN_AUTO_QUERY } })
+}
 
 const historyOpen = ref<string[]>(['history'])
 
@@ -124,6 +133,7 @@ onUnmounted(() => {
         :loading="kds.loadingId === order.id"
         @accept="kds.accept(order.id)"
         @ready="kds.ready(order.id)"
+        @print="openTicket(order)"
       />
       <el-empty
         v-if="kds.activeOrders.length === 0"

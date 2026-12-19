@@ -41,7 +41,37 @@ export interface IncrementalPull {
   orders: KdsOrder[]
 }
 
+/** 后厨制作单（与后端 KitchenTicketVO 一一对应）。 */
+export interface KitchenTicketItem {
+  id: number
+  dishName: string
+  skuName: string
+  quantity: number
+  remark: string
+}
+
+export interface KitchenTicket {
+  storeName: string
+  tableNo: string
+  orderNo: string
+  createdAt: string
+  printedAt: string
+  items: KitchenTicketItem[]
+  remark: string
+  printCount: number
+}
+
+/** 制作单打印日志结果（与后端 KitchenTicketLogVO 一一对应）：printCount 含本次。 */
+export interface KitchenTicketLog {
+  printCount: number
+  action: string
+  printedAt: string
+}
+
 export const kdsApi = {
+  ticket: (id: number) => http.get<never, KitchenTicket>(`/kds/order/${id}/ticket`),
+  logTicket: (id: number, result: string) =>
+    http.post<never, KitchenTicketLog>(`/kds/order/${id}/ticket/log`, { result }),
   list: () => http.get<never, KdsOrder[]>('/kds/order/list'),
   incremental: (since: number) => http.get<never, IncrementalPull>(`/kds/order/incremental?since=${since}`),
   accept: (id: number) => http.post<never, KdsOrder>(`/kds/order/${id}/accept`),

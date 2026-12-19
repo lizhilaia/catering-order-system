@@ -23,6 +23,8 @@ public class Dish {
     private Long id;
 
     private Long storeId;
+    /** 总部菜库模板菜品主键；0 表示门店自建（总部模板行本身 storeId=0 且 templateId=0）。 */
+    private Long templateId;
     private Long categoryId;
     private String dishName;
     private String imageUrl;

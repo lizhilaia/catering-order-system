@@ -23,6 +23,11 @@ spring:
 qr:
   sign-secret: test-only-qr-sign-secret-0123456789abcdef
 
+# 模拟支付回调签名密钥：测试固定值，独立于 QR 密钥，便于用例自行计算 HMAC 验证
+payment:
+  callback-secret: test-only-pay-callback-secret-0123
+  callback-max-skew-seconds: 300
+
 # 令牌密钥：主配置已去掉默认值（fail-fast），测试环境在这里给固定值，
 # 保证契约测试不依赖外部环境变量。
 jwt:

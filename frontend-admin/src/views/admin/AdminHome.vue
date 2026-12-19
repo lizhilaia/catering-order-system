@@ -26,6 +26,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/admin/orders': '订单查询与退款',
   '/admin/accounts': '员工账号与角色',
   '/admin/reports': '营业额与订单统计',
+  '/admin/reviews': '顾客评价与评分',
   '/pos': '开单、改单与结算',
   '/kds': '接单与出餐'
 }

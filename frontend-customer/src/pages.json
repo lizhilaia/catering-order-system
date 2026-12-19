@@ -31,6 +31,12 @@
         "navigationBarTitleText": "订单进度",
         "enablePullDownRefresh": true
       }
+    },
+    {
+      "path": "pages/review/review",
+      "style": {
+        "navigationBarTitleText": "评价订单"
+      }
     }
   ],
   "globalStyle": {

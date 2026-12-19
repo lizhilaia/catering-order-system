@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import {
   Bowl,
+  ChatDotRound,
   CollectionTag,
   DataAnalysis,
   Dish,
@@ -12,7 +13,7 @@ import {
   User
 } from '@element-plus/icons-vue'
 import type { AuthUser } from '@/api/http'
-import { PERMISSIONS, minRoleLevelOf, roleLevelOf } from '@/auth/perms'
+import { PERMISSIONS, ROLE_CODES, minRoleLevelOf, roleLevelOf } from '@/auth/perms'
 
 export type MenuGroup = 'admin' | 'pos' | 'kds'
 
@@ -25,6 +26,8 @@ export interface MenuNode {
   group: MenuGroup
   /** 侧栏图标（@element-plus/icons-vue 组件） */
   icon: Component
+  /** 对这些角色隐藏：权限满足也不展示，路由守卫与快捷入口同口径 */
+  hiddenForRoles?: string[]
 }
 
 /** 分组标题与顺序：侧栏按这个顺序渲染 */
@@ -57,6 +60,8 @@ export const menuCatalog: MenuNode[] = [
     path: '/admin/tables',
     title: '桌台管理',
     permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.TABLE_MANAGE],
+    // 桌台管理交给各门店店长（门店账号）；总部管理员后台不展示
+    hiddenForRoles: [ROLE_CODES.HQ_ADMIN],
     group: 'admin',
     icon: Grid
   },
@@ -96,6 +101,15 @@ export const menuCatalog: MenuNode[] = [
     icon: DataAnalysis
   },
   {
+    path: '/admin/reviews',
+    title: '评价管理',
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.REVIEW_VIEW],
+    // 评价管理交给各门店店长（review:view 最小角色 MANAGER）；总部管理员后台不展示
+    hiddenForRoles: [ROLE_CODES.HQ_ADMIN],
+    group: 'admin',
+    icon: ChatDotRound
+  },
+  {
     path: '/pos',
     title: '收银台',
     permissions: [
@@ -104,6 +118,8 @@ export const menuCatalog: MenuNode[] = [
       PERMISSIONS.TABLE_OPEN,
       PERMISSIONS.ORDER_CREATE
     ],
+    // 收银台是门店一线操作屏，总部管理员只看管理端
+    hiddenForRoles: [ROLE_CODES.HQ_ADMIN],
     group: 'pos',
     icon: Money
   },
@@ -111,6 +127,8 @@ export const menuCatalog: MenuNode[] = [
     path: '/kds',
     title: '后厨看板',
     permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.KDS_VIEW],
+    // 后厨看板是门店一线操作屏，总部管理员只看管理端
+    hiddenForRoles: [ROLE_CODES.HQ_ADMIN],
     group: 'kds',
     icon: Bowl
   }
@@ -135,12 +153,17 @@ function visible(user: AuthUser, permission: string): boolean {
   return roleLevelOf(user.roleCode) >= minRoleLevelOf(permission)
 }
 
-/** 用户可访问的菜单：按权限点的等级口径过滤，总部（admin:*）全部可见。 */
+/**
+ * 用户可访问的菜单：按权限点的等级口径过滤。
+ * 总部管理员额外排除 hiddenForRoles 标注的项（收银台、后厨看板只给门店一线角色；
+ * 桌台管理、评价管理交给各门店店长负责，总部后台不展示入口）。
+ */
 export function menusFor(user: AuthUser | null): MenuNode[] {
   if (!user) return []
-  return menuCatalog.filter(
-    (node) => node.permissions.length === 0 || node.permissions.some((p) => visible(user, p))
-  )
+  return menuCatalog.filter((node) => {
+    if (node.hiddenForRoles?.includes(user.roleCode)) return false
+    return node.permissions.length === 0 || node.permissions.some((p) => visible(user, p))
+  })
 }
 
 /**

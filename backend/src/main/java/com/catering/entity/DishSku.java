@@ -23,6 +23,8 @@ public class DishSku {
     private Long id;
 
     private Long storeId;
+    /** 总部菜库模板规格主键；0 表示门店自建。 */
+    private Long templateId;
     private Long dishId;
     private String skuName;
     private BigDecimal priceExtra;

@@ -4,8 +4,12 @@ import com.catering.common.Result;
 import com.catering.dto.CustomerOrderCreateRequest;
 import com.catering.dto.CustomerOrderDetailVO;
 import com.catering.dto.CustomerOrderVO;
+import com.catering.dto.CustomerReviewRequest;
+import com.catering.dto.CustomerReviewStatusVO;
+import com.catering.dto.CustomerReviewVO;
 import com.catering.service.CustomerOrderQueryService;
 import com.catering.service.CustomerOrderService;
+import com.catering.service.OrderReviewService;
 import com.catering.security.GuestContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -38,6 +42,7 @@ public class CustomerOrderController {
 
     private final CustomerOrderService customerOrderService;
     private final CustomerOrderQueryService customerOrderQueryService;
+    private final OrderReviewService orderReviewService;
 
     @Operation(summary = "提交订单",
             description = "服务端按库内价与规格加价重算金额；幂等键防重复提交；库存先 Redis 原子预扣、再数据库条件扣减；"
@@ -68,6 +73,38 @@ public class CustomerOrderController {
     @GetMapping("/order/{orderNo}")
     public Result<CustomerOrderDetailVO> detail(@PathVariable String orderNo) {
         return Result.success(customerOrderQueryService.detail(orderNo,
+                GuestContext.storeId(), GuestContext.tableId()));
+    }
+
+    @Operation(summary = "提交订单评价",
+            description = "仅已结账（status=3）订单可评；评分 1-5 星，内容可选最多 500 字；一单一条，重复提交 4001。"
+                    + "订单号 + 令牌门店 + 令牌桌台三重校验，不一致统一 4001「订单不存在」。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "评价成功"),
+            @ApiResponse(responseCode = "400", description = "订单不存在 / 评分或内容非法 / 已评价（4001）；订单未结账（4004）"),
+            @ApiResponse(responseCode = "401", description = "无令牌或令牌失效（401）"),
+            @ApiResponse(responseCode = "403", description = "使用员工令牌访问（403）"),
+            @ApiResponse(responseCode = "500", description = "服务异常（5000）")
+    })
+    @PostMapping("/order/{orderNo}/review")
+    public Result<CustomerReviewVO> submitReview(@PathVariable String orderNo,
+                                                 @Valid @RequestBody CustomerReviewRequest request) {
+        return Result.success(orderReviewService.submit(orderNo,
+                GuestContext.storeId(), GuestContext.tableId(), request));
+    }
+
+    @Operation(summary = "查询本单评价状态",
+            description = "订单号 + 令牌门店 + 令牌桌台三重校验；未评价返回 reviewed=false。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "查询成功"),
+            @ApiResponse(responseCode = "400", description = "订单不存在（4001）"),
+            @ApiResponse(responseCode = "401", description = "无令牌或令牌失效（401）"),
+            @ApiResponse(responseCode = "403", description = "使用员工令牌访问（403）"),
+            @ApiResponse(responseCode = "500", description = "服务异常（5000）")
+    })
+    @GetMapping("/order/{orderNo}/review")
+    public Result<CustomerReviewStatusVO> reviewStatus(@PathVariable String orderNo) {
+        return Result.success(orderReviewService.status(orderNo,
                 GuestContext.storeId(), GuestContext.tableId()));
     }
 }

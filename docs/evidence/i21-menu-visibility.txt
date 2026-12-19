@@ -1,0 +1,47 @@
+﻿{
+  "admin": {
+    "menus": [
+      "管理后台",
+      "门店管理",
+      "分类管理",
+      "菜品管理",
+      "订单管理",
+      "员工账号",
+      "统计报表"
+    ],
+    "tablesPath": "/403",
+    "reviewsPath": "/403",
+    "posPath": "/403",
+    "kdsPath": "/403"
+  },
+  "manager01": {
+    "menus": [
+      "管理后台",
+      "桌台管理",
+      "分类管理",
+      "菜品管理",
+      "订单管理",
+      "员工账号",
+      "统计报表",
+      "评价管理",
+      "收银台",
+      "后厨看板"
+    ],
+    "tablesPath": "/admin/tables",
+    "tablesTitle": "桌台管理",
+    "reviewsPath": "/admin/reviews",
+    "reviewsTitle": "评价管理"
+  },
+  "cashier01": {
+    "menus": [
+      "分类管理",
+      "菜品管理",
+      "订单管理",
+      "收银台"
+    ],
+    "posPath": "/pos",
+    "tablesPath": "/403",
+    "reviewsPath": "/403"
+  },
+  "errors": []
+}

@@ -37,22 +37,31 @@ import java.util.stream.Collectors;
  * <table border="1">
  *   <tr><th>操作者</th><th>可见范围</th><th>可管理对象</th><th>禁止</th></tr>
  *   <tr><td>CASHIER</td><td colspan="3">无 {@code account:manage} → 403（由 {@code @RequirePermission} 拦下）</td></tr>
- *   <tr><td>MANAGER</td><td>令牌门店（传他店由拦截器 403）</td><td>本店 CASHIER</td>
- *       <td>管 MANAGER、管他店、操作自己</td></tr>
- *   <tr><td>HQ_ADMIN</td><td>必须显式传 storeId（0 = 总部账号）</td><td>任意门店的 MANAGER / CASHIER</td>
- *       <td>创建 HQ_ADMIN、改/停已有 HQ_ADMIN（含自己）、操作自己</td></tr>
+ *   <tr><td>MANAGER</td><td>令牌门店（传他店由拦截器 403）；列表仅返回本店员工账号（不含店长/总部）</td>
+ *       <td>本店收银员等员工账号（当前角色体系即 CASHIER）</td>
+ *       <td>查看/管理 MANAGER、HQ_ADMIN、他店、操作自己</td></tr>
+ *   <tr><td>HQ_ADMIN</td><td>必须显式传 storeId（0 = 总部账号；门店 = 该店全部账号，收银员只读）</td>
+ *       <td>任意门店的 MANAGER（新增/编辑/停用启用/重置）</td>
+ *       <td>新增或操作 CASHIER、创建 HQ_ADMIN、改/停已有 HQ_ADMIN（含自己）、操作自己</td></tr>
  * </table>
+ *
+ * <h3>严格分层（2026-12-18）</h3>
+ * 总部管理员只管理店长账号，店长只管理本店收银员等员工账号；不允许越级或跨级管理。
+ * 角色分配同样受限：总部只能分配 MANAGER，店长只能分配 CASHIER。
+ * 「其他员工账号」当前角色体系仅 CASHIER；后续新增低于 MANAGER 的员工岗位角色时，
+ * 在 {@link #STAFF_ROLES} 中纳入即可自动归店长管理。
  *
  * <h3>错误码口径（与交接卡一致，测试逐条断言 code）</h3>
  * <ul>
- *   <li>403：跨店、越级（店长管店长）、操作自己（停用 / 改角色 / 重置密码）、HQ_ADMIN 目标。</li>
+ *   <li>403：跨店、越级（总部管收银员、店长查看/管店长、总部分配收银员、店长分配店长）、
+ *       操作自己（停用 / 改角色 / 重置密码）、HQ_ADMIN 目标。</li>
  *   <li>4001：用户名重复、密码不合规、角色不在清单内、角色未配置或停用、状态值非法、
  *       分页越界、总部缺 storeId、门店不存在、最后一名启用店长不可停用。</li>
  *   <li>404：账号 id 不存在。</li>
  * </ul>
  *
  * <h3>最后一名店长：先锁后判（{@code SELECT ... FOR UPDATE} 当前读）</h3>
- * 停用店长、或把店长降级为收银员时，先用 {@code SELECT ... FOR UPDATE} 按
+ * 停用店长时，先用 {@code SELECT ... FOR UPDATE} 按
  * 「本店 + {@code role_code = MANAGER} + {@code status = 1}（MyBatis-Plus 再追加 {@code deleted = 0}）」
  * 把启用店长<b>加锁读出</b>，再判「是否还有别人」，最后执行普通 UPDATE；
  * 锁保持到事务提交（{@code @Transactional}）。
@@ -86,6 +95,12 @@ public class AccountService {
     /** 可被创建 / 修改成的角色：总部账号不允许通过本接口产生或变更。 */
     private static final Set<String> ASSIGNABLE_ROLES = Set.of(ROLE_MANAGER, ROLE_CASHIER);
 
+    /** 总部可管理的角色：严格分层，总部只管理店长账号。 */
+    private static final Set<String> HQ_MANAGED_ROLES = Set.of(ROLE_MANAGER);
+
+    /** 店长可查看/管理的本店员工角色（低于店长；当前仅 CASHIER，后续新增员工岗位角色在此扩展）。 */
+    private static final Set<String> STAFF_ROLES = Set.of(ROLE_CASHIER);
+
     private static final Set<Integer> STATUS_VALUES = Set.of(0, 1);
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -110,10 +125,19 @@ public class AccountService {
         // 店长若传了他店，StoreScopeInterceptor 已在进入本方法前拦成 403。
         Long target = storeGuard.resolveReadStore(operator, storeId);
 
+        // 严格分层：店长列表只返回本店员工账号（当前 CASHIER），不展示店长/总部账号；
+        // 总部可查看所选门店全部账号（收银员只读，操作入口由前端按可管理性隐藏，服务端写接口再拦）。
+        if (!operator.isHq()) {
+            if (role != null && !STAFF_ROLES.contains(role)) {
+                throw new BizException(ErrorCode.FORBIDDEN, "店长只能查看本店收银员等员工账号");
+            }
+        }
+
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getStoreId, target)
                 .eq(role != null, SysUser::getRoleCode, role)
-                .eq(status != null, SysUser::getStatus, status);
+                .eq(status != null, SysUser::getStatus, status)
+                .in(!operator.isHq(), SysUser::getRoleCode, STAFF_ROLES);
         String kw = trimToNull(keyword);
         if (kw != null) {
             wrapper.and(w -> w.like(SysUser::getUsername, kw).or().like(SysUser::getRealName, kw));
@@ -264,12 +288,19 @@ public class AccountService {
         if (ROLE_HQ.equals(target.getRoleCode())) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权修改总部账号");
         }
-        if (!operator.isHq() && ROLE_MANAGER.equals(target.getRoleCode())) {
-            throw new BizException(ErrorCode.FORBIDDEN, "店长只能管理收银员账号");
+        if (operator.isHq()) {
+            // 严格分层：总部只管理店长账号；收银员等员工账号由对应门店店长管理。
+            if (!HQ_MANAGED_ROLES.contains(target.getRoleCode())) {
+                throw new BizException(ErrorCode.FORBIDDEN, "总部只能管理店长账号，收银员等员工账号由门店店长管理");
+            }
+            return;
+        }
+        if (!STAFF_ROLES.contains(target.getRoleCode())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "店长只能管理本店收银员等员工账号");
         }
     }
 
-    /** 目标角色是否允许被创建或调整为该值。 */
+    /** 目标角色是否允许被创建或调整为该值：总部只能 MANAGER，店长只能 STAFF_ROLES（当前 CASHIER）。 */
     private void assertRoleAssignable(LoginUser operator, String roleCode) {
         if (!ASSIGNABLE_ROLES.contains(roleCode)) {
             if (ROLE_HQ.equals(roleCode)) {
@@ -277,8 +308,14 @@ public class AccountService {
             }
             throw new BizException(ErrorCode.PARAM_ERROR, "角色不合法，仅允许 MANAGER / CASHIER");
         }
-        if (!operator.isHq() && !ROLE_CASHIER.equals(roleCode)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "店长只能创建或调整为收银员账号");
+        if (operator.isHq()) {
+            if (!HQ_MANAGED_ROLES.contains(roleCode)) {
+                throw new BizException(ErrorCode.FORBIDDEN, "总部只能创建或调整为店长账号，收银员等员工账号由门店店长管理");
+            }
+            return;
+        }
+        if (!STAFF_ROLES.contains(roleCode)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "店长只能创建或调整为收银员等员工账号");
         }
     }
 

@@ -5,20 +5,26 @@ import com.catering.common.ErrorCode;
 import com.catering.common.Result;
 import com.catering.dto.IncrementalPullVO;
 import com.catering.dto.KdsOrderVO;
+import com.catering.dto.KitchenTicketLogRequest;
+import com.catering.dto.KitchenTicketLogVO;
+import com.catering.dto.KitchenTicketVO;
 import com.catering.security.PermissionCode;
 import com.catering.security.RequirePermission;
 import com.catering.security.StoreScopeInterceptor;
 import com.catering.security.UserContext;
 import com.catering.service.KdsOrderService;
+import com.catering.service.KdsTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +49,7 @@ import java.util.List;
 public class KdsOrderController {
 
     private final KdsOrderService kdsOrderService;
+    private final KdsTicketService kdsTicketService;
 
     @Operation(summary = "看板列表",
             description = "本店待接单 + 制作中（不限创建时间）+ 已出餐（今日创建或今日出餐）；"
@@ -110,6 +117,44 @@ public class KdsOrderController {
     public Result<KdsOrderVO> ready(@PathVariable Long id, HttpServletRequest request) {
         assertNoStoreId(request);
         return Result.success(kdsOrderService.ready(UserContext.require(), id));
+    }
+
+    @Operation(summary = "后厨制作单内容",
+            description = "只允许待接单(0) / 制作中(1) 订单；返回门店、桌号、订单号、时间、有效明细（不含已退）与整单备注；"
+                    + "printCount 为已完成打印次数（不含本次），预览不计次数。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "查询成功"),
+            @ApiResponse(responseCode = "400", description = "状态不允许（4004）/ 带 storeId 参数（4001）"),
+            @ApiResponse(responseCode = "401", description = "未登录（401）"),
+            @ApiResponse(responseCode = "403", description = "无 kds:view、总部账号或跨店订单（403）"),
+            @ApiResponse(responseCode = "404", description = "订单不存在（404）"),
+            @ApiResponse(responseCode = "500", description = "服务异常（5000）")
+    })
+    @GetMapping("/{id}/ticket")
+    @RequirePermission(PermissionCode.KDS_VIEW_CODE)
+    public Result<KitchenTicketVO> ticket(@PathVariable Long id, HttpServletRequest request) {
+        assertNoStoreId(request);
+        return Result.success(kdsTicketService.ticket(UserContext.require(), id));
+    }
+
+    @Operation(summary = "记录制作单打印结果",
+            description = "可观测三态 PRINTED / BLOCKED / ERROR；首次记「打印制作单」，之后记「重打制作单」；"
+                    + "不改变订单状态，不生成任何支付/库存记录。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "返回含本次的累计次数与服务端打印时间"),
+            @ApiResponse(responseCode = "400", description = "结果非法或状态不允许（4001/4004）/ 带 storeId 参数（4001）"),
+            @ApiResponse(responseCode = "401", description = "未登录（401）"),
+            @ApiResponse(responseCode = "403", description = "无 kds:view、总部账号或跨店订单（403）"),
+            @ApiResponse(responseCode = "404", description = "订单不存在（404）"),
+            @ApiResponse(responseCode = "500", description = "服务异常（5000）")
+    })
+    @PostMapping("/{id}/ticket/log")
+    @RequirePermission(PermissionCode.KDS_VIEW_CODE)
+    public Result<KitchenTicketLogVO> logTicket(@PathVariable Long id,
+                                                @Valid @RequestBody KitchenTicketLogRequest body,
+                                                HttpServletRequest request) {
+        assertNoStoreId(request);
+        return Result.success(kdsTicketService.log(UserContext.require(), id, body.result()));
     }
 
     /**

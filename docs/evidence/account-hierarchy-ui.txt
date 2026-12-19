@@ -1,0 +1,174 @@
+﻿PASS  admin 新增按钮文案为「新增店长」 — label=新增店长
+PASS  admin 列出 S001 店长与收银员行 — users=manager_off,cashier01,manager01
+PASS  admin 店长行可操作（编辑/重置/停用按钮） — actions=[{"testid":"edit-manager01","text":"编辑"},{"testid":"reset-manager01","text":"重置密码"},{"testid":"toggle-manager01","text":"停用"}]
+PASS  admin 收银员行只读（无按钮，提示「由门店店长管理」） — readonly=由门店店长管理 actions=[]
+PASS  admin 切到「总部账号」后无新增按钮 — label=null
+PASS  admin 总部账号行只读（提示「本人账号只读」或「总部账号只读」） — readonly=本人账号只读
+PASS  manager01 新增按钮文案为「新增收银员」 — label=新增收银员
+PASS  manager01 列表只含收银员，不含店长/总部账号 — users=cashier01
+PASS  manager01 每行都有编辑/重置/停用按钮且无只读提示 — actions=[["edit-cashier01","reset-cashier01","toggle-cashier01"]]
+PASS  manager01 角色筛选仅含「收银员」 — options=收银员
+PASS  manager02 只显示本店收银员 cashier02 — users=cashier02
+PASS  控制台错误为 0
+--- JSON ---
+{
+  "adminStore": {
+    "createLabel": "新增店长",
+    "roleOptions": 1,
+    "rows": [
+      {
+        "cells": [
+          "manager_off",
+          "王停用",
+          "13800000004",
+          "店长",
+          "一号店（演示店）",
+          "停用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [
+          {
+            "testid": "edit-manager_off",
+            "text": "编辑"
+          },
+          {
+            "testid": "reset-manager_off",
+            "text": "重置密码"
+          },
+          {
+            "testid": "toggle-manager_off",
+            "text": "启用"
+          }
+        ],
+        "readonly": ""
+      },
+      {
+        "cells": [
+          "cashier01",
+          "李收银",
+          "13800000003",
+          "收银员",
+          "一号店（演示店）",
+          "启用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [],
+        "readonly": "由门店店长管理"
+      },
+      {
+        "cells": [
+          "manager01",
+          "张店长",
+          "13800000002",
+          "店长",
+          "一号店（演示店）",
+          "启用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [
+          {
+            "testid": "edit-manager01",
+            "text": "编辑"
+          },
+          {
+            "testid": "reset-manager01",
+            "text": "重置密码"
+          },
+          {
+            "testid": "toggle-manager01",
+            "text": "停用"
+          }
+        ],
+        "readonly": ""
+      }
+    ]
+  },
+  "adminHqStore": {
+    "createLabel": null,
+    "roleOptions": 1,
+    "rows": [
+      {
+        "cells": [
+          "admin",
+          "总部管理员",
+          "13800000001",
+          "总部管理员",
+          "总部",
+          "启用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [],
+        "readonly": "本人账号只读"
+      }
+    ]
+  },
+  "manager01": {
+    "createLabel": "新增收银员",
+    "roleOptions": 1,
+    "rows": [
+      {
+        "cells": [
+          "cashier01",
+          "李收银",
+          "13800000003",
+          "收银员",
+          "一号店（演示店）",
+          "启用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [
+          {
+            "testid": "edit-cashier01",
+            "text": "编辑"
+          },
+          {
+            "testid": "reset-cashier01",
+            "text": "重置密码"
+          },
+          {
+            "testid": "toggle-cashier01",
+            "text": "停用"
+          }
+        ],
+        "readonly": ""
+      }
+    ]
+  },
+  "managerRoleFilterOptions": [
+    "收银员"
+  ],
+  "manager02": {
+    "createLabel": "新增收银员",
+    "roleOptions": 1,
+    "rows": [
+      {
+        "cells": [
+          "cashier02",
+          "周收银",
+          "13800000013",
+          "收银员",
+          "二号店（隔离验证店）",
+          "启用",
+          "2026-12-18 22:38:10"
+        ],
+        "actions": [
+          {
+            "testid": "edit-cashier02",
+            "text": "编辑"
+          },
+          {
+            "testid": "reset-cashier02",
+            "text": "重置密码"
+          },
+          {
+            "testid": "toggle-cashier02",
+            "text": "停用"
+          }
+        ],
+        "readonly": ""
+      }
+    ]
+  },
+  "errors": []
+}
+合计 12 项，通过 12，失败 0

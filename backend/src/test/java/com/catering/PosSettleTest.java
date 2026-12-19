@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <h3>锁住的语义</h3>
  * <ul>
  *   <li>发起结账：桌台必须 2、该桌所有未结账订单必须都是 2；否则 4002；成功 2→3 并推 TABLE_STATUS(3)；</li>
- *   <li>结算：订单必须 2（否则 4004）、桌台必须 3（否则 4002）；现金/银行卡即时完成，微信/支付宝只落待支付单；</li>
+ *   <li>结算：订单必须 2（否则 4004）；桌台 2 已下单时在同一事务内自动补做发起结账（2→3，未全部出餐 4002「未出餐」），桌台 3 直接结算，其他状态 4002；现金/银行卡即时完成，微信/支付宝只落待支付单；</li>
  *   <li>金额：total/discount/pay/payment.amount 同源；赠送 + 折扣 + 抹零组合满足 total − discount = pay；</li>
  *   <li>优惠权限：收银员赠送 403；折扣超上限 403（10% / 30% 可断言）；</li>
  *   <li>一单一条已支付记录；二次结算 4004；现金结算后旧模拟单可被 mock-success 幂等关闭（200）；</li>
@@ -304,22 +304,92 @@ class PosSettleTest {
     // ------------------------------------------------------------------ 前置与边界
 
     @Test
-    @DisplayName("未发起结账（桌台 2）结算 4002；订单非已出餐（0/1）结算 4004")
-    void settleRequiresCheckoutAndReadyOrder() throws Exception {
+    @DisplayName("桌台 2 直接结算：自动补做发起结账 2→3 后结算成功，日志含发起结账与支付成功，推送 3 与 4")
+    void settleAutoChecksOutOrderedTable() throws Exception {
         long tableId = seedTable("S-D01", 2);
         long orderId = seedOrder(tableId, 2, "20.00", lines(line("10.00", 2, 2)));
-        var notCheckedOut = settle(orderId, Map.of("method", 3), cashierToken, null, null);
-        assertThat(notCheckedOut.getStatus()).isEqualTo(400);
-        assertThat(body(notCheckedOut).get("code").asInt()).isEqualTo(4002);
-        assertThat(body(notCheckedOut).get("message").asText()).contains("请先发起结账");
-        assertThat(orderStatus(orderId)).isEqualTo(2);
 
-        long pendingTable = seedTable("S-D02", 3);
+        JsonNode data = okSettle(orderId, Map.of("method", 3));
+        assertThat(data.get("order").get("status").asInt()).isEqualTo(3);
+        assertThat(data.get("payment").get("status").asInt()).isEqualTo(1);
+        assertThat(data.get("tableStatus").asInt()).isEqualTo(4);
+        assertThat(tableStatus(tableId)).isEqualTo(4);
+        assertThat(orderStatus(orderId)).isEqualTo(3);
+        assertThat(paidRecords(orderId)).isEqualTo(1);
+        assertThat(String.valueOf(latestTableLog(tableId, "发起结账").get("detail")))
+                .contains("2→3", "结算时自动发起结账");
+        assertThat(latestLog(orderId, "支付成功").get("username")).isEqualTo(cashierName);
+        verify(pushService, times(1)).pushTableStatusAfterCommit(storeId, tableId, 3);
+        verify(pushService, times(1)).pushTableStatusAfterCommit(storeId, tableId, 4);
+    }
+
+    @Test
+    @DisplayName("未全部出餐直接结算 4002 并提示未出餐：同桌另有未出餐订单或目标订单未出餐都拒绝且不改状态")
+    void settleRejectsWhenNotAllOrdersReady() throws Exception {
+        long tableId = seedTable("S-D02", 2);
+        long target = seedOrder(tableId, 2, "20.00", lines(line("10.00", 2, 2)));
+        long cooking = seedOrder(tableId, 1, "30.00", lines(line("10.00", 3, 1)));
+
+        var siblingNotReady = settle(target, Map.of("method", 3), cashierToken, null, null);
+        assertThat(siblingNotReady.getStatus()).isEqualTo(400);
+        assertThat(body(siblingNotReady).get("code").asInt()).isEqualTo(4002);
+        assertThat(body(siblingNotReady).get("message").asText()).contains("仍有 1 张订单未出餐", "不允许结算");
+        assertThat(tableStatus(tableId)).isEqualTo(2);
+        assertThat(orderStatus(target)).isEqualTo(2);
+        assertThat(orderStatus(cooking)).isEqualTo(1);
+        assertThat(paidRecords(target)).isZero();
+
+        // 目标订单自身未出餐（待接单）：桌台 2 时同样 4002 提示未出餐，而不是 4004
+        long table2 = seedTable("S-D03", 2);
+        long pending = seedOrder(table2, 0, "20.00", lines(line("10.00", 2, 0)));
+        var selfNotReady = settle(pending, Map.of("method", 3), cashierToken, null, null);
+        assertThat(selfNotReady.getStatus()).isEqualTo(400);
+        assertThat(body(selfNotReady).get("code").asInt()).isEqualTo(4002);
+        assertThat(body(selfNotReady).get("message").asText()).contains("仍有 1 张订单未出餐");
+        assertThat(tableStatus(table2)).isEqualTo(2);
+        assertThat(orderStatus(pending)).isZero();
+
+        // 桌台已为 3 待结账时，订单未出餐仍按订单口径 4004（既有语义）
+        long pendingTable = seedTable("S-D08", 3);
         long pendingOrder = seedOrder(pendingTable, 0, "20.00", lines(line("10.00", 2, 0)));
         var notReady = settle(pendingOrder, Map.of("method", 3), cashierToken, null, null);
         assertThat(notReady.getStatus()).isEqualTo(400);
         assertThat(body(notReady).get("code").asInt()).isEqualTo(4004);
         assertThat(body(notReady).get("message").asText()).contains("「待接单」", "不允许结算");
+    }
+
+    @Test
+    @DisplayName("桌台 1/4 直接结算仍 4002（不自动开台/清台）；桌台 2 自动发起结账后结算失败整笔回滚")
+    void settleRejectsOtherTableStatusAndRollsBackAutoCheckout() throws Exception {
+        long openedTable = seedTable("S-D05", 1);
+        long openedOrder = seedOrder(openedTable, 2, "20.00", lines(line("10.00", 2, 2)));
+        var onOpened = settle(openedOrder, Map.of("method", 3), cashierToken, null, null);
+        assertThat(onOpened.getStatus()).isEqualTo(400);
+        assertThat(body(onOpened).get("code").asInt()).isEqualTo(4002);
+        assertThat(body(onOpened).get("message").asText()).contains("「已开台」", "不允许结算");
+        assertThat(tableStatus(openedTable)).isEqualTo(1);
+
+        long cleanTable = seedTable("S-D06", 4);
+        long cleanOrder = seedOrder(cleanTable, 2, "20.00", lines(line("10.00", 2, 2)));
+        var onClean = settle(cleanOrder, Map.of("method", 3), cashierToken, null, null);
+        assertThat(onClean.getStatus()).isEqualTo(400);
+        assertThat(body(onClean).get("code").asInt()).isEqualTo(4002);
+        assertThat(body(onClean).get("message").asText()).contains("「待清台」", "不允许结算");
+        assertThat(tableStatus(cleanTable)).isEqualTo(4);
+
+        // 桌台 2 自动发起结账后，折扣超限（收银员 85 折 403）整笔回滚：桌台仍 2，无「发起结账」日志
+        long rollbackTable = seedTable("S-D07", 2);
+        long rollbackOrder = seedOrder(rollbackTable, 2, "20.00", lines(line("10.00", 2, 2)));
+        var overDiscount = settle(rollbackOrder, Map.of("method", 3, "discountRate", new BigDecimal("0.85")),
+                cashierToken, null, null);
+        assertThat(overDiscount.getStatus()).isEqualTo(403);
+        assertThat(tableStatus(rollbackTable)).isEqualTo(2);
+        assertThat(orderStatus(rollbackOrder)).isEqualTo(2);
+        assertThat(paidRecords(rollbackOrder)).isZero();
+        Integer checkoutLogs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM operation_log WHERE store_id = ? AND object_id = ? AND action = '发起结账'",
+                Integer.class, storeId, rollbackTable);
+        assertThat(checkoutLogs).isZero();
     }
 
     @Test
@@ -336,14 +406,13 @@ class PosSettleTest {
     }
 
     @Test
-    @DisplayName("同桌多单：先结一张桌台仍为 3，末单支付后才 3→4")
+    @DisplayName("同桌多单（未手动发起结账）：直接结算首单自动 2→3 且桌台仍为 3，末单支付后才 3→4")
     void multiOrderTableStaysPendingPaymentUntilLastPaid() throws Exception {
         long tableId = seedTable("S-D04", 2);
         long first = seedOrder(tableId, 2, "20.00", lines(line("10.00", 2, 2)));
         long second = seedOrder(tableId, 2, "30.00", lines(line("10.00", 3, 2)));
 
-        okCheckout(tableId);
-        assertThat(tableStatus(tableId)).isEqualTo(3);
+        assertThat(tableStatus(tableId)).isEqualTo(2);
 
         JsonNode firstPaid = okSettle(first, Map.of("method", 3));
         assertThat(firstPaid.get("tableStatus").asInt()).isEqualTo(3);

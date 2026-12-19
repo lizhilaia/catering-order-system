@@ -1,0 +1,35 @@
+﻿=== 员工账号严格分层实测 时间=2026-12-18T14:55:09.515Z suffix=t40yiz ===
+PASS  总部在门店 1 新增店长成功 — id=8 storeId=1
+PASS  店长在 S001 新增收银员成功 — id=9
+PASS  店长在 S002 新增收银员成功 — id=10
+PASS  总部直接新增收银员被拒 403 — http=403 code=403
+PASS  总部可查看 S001 全部账号（含店长与收银员） — total=5 roles=CASHIER/MANAGER
+PASS  总部修改收银员被拒 403 — code=403
+PASS  总部重置收银员密码被拒 403 — code=403
+PASS  总部修改店长成功 — realName=临时店长改名
+PASS  总部重置店长密码成功 — code=0
+PASS  总部把店长降级为收银员被拒 403 — code=403
+PASS  总部可停用/启用店长（同店仍有 manager01） — disable=0 enable=0
+PASS  manager01 列表只含本店员工账号（CASHIER），不含店长/总部 — total=2 roles=CASHIER stores=1
+PASS  店长筛选 CASHIER 成功；筛选 MANAGER / HQ_ADMIN 被拒 403 — cashier=200 manager=403 hq=403
+PASS  店长新增店长被拒 403 — code=403
+PASS  店长可改/停用/启用/重置本店收银员 — upd=0 dis=0 en=0 rst=0
+PASS  店长改/重置同店其他店长被拒 403 — upd=403 rst=403
+PASS  店长跨店新增/改/重置他店收银员被拒 403 — create=403 upd=403 rst=403
+PASS  manager02 列表只含 S002 员工账号（CASHIER） — total=2
+PASS  收银员访问员工账号接口 403 — http=403
+PASS  演示账号 cashier01 未被总部越级修改 — realName=李收银
+清理完成：临时账号已删除（acch_ 残留=0）
+合计 20 项，通过 20，失败 0
+
+=== 实测后数据与清理核对 时间=2026-12-18 22:56:49 ===
+dev_stores:2
+dev_users:6
+dev_tables:10
+dev_orders:22
+dev_reviews:12
+dev_refunds:2
+dev_shifts:4
+dev_temp_acch_accounts:0
+dev_temp_i21_stores:0
+redis_db0=0 redis_db1=0

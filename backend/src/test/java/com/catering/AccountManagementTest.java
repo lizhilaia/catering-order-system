@@ -128,7 +128,7 @@ class AccountManagementTest {
     }
 
     @Test
-    @DisplayName("门店口径：总部缺 storeId 4001、storeId=0 只返回总部账号、店长只见本店、店长传他店 403")
+    @DisplayName("门店口径：总部缺 storeId 4001、storeId=0 只返回总部账号、店长只返回本店员工账号、店长传他店 403")
     void listStoreScopeByRole() throws Exception {
         long storeA = seedStore();
         long storeB = seedStore();
@@ -148,12 +148,20 @@ class AccountManagementTest {
             assertThat(row.path("roleCode").asText()).isEqualTo("HQ_ADMIN");
         }
 
-        // 店长：只返回本店
+        // 总部看门店：可查看该店全部账号（店长 + 收银员，收银员只读，写操作在其它用例验证）
+        JsonNode hqStoreRows = okData(get("/api/admin/accounts?storeId=" + storeA).header("Authorization", bearer(hq)));
+        assertThat(hqStoreRows.path("total").asLong()).isEqualTo(2);
+
+        // 店长：只返回本店员工账号（当前 CASHIER），不含店长/总部账号
         JsonNode managerRows = okData(get("/api/admin/accounts").header("Authorization", bearer(managerA)));
-        assertThat(managerRows.path("total").asLong()).isEqualTo(2);
+        assertThat(managerRows.path("total").asLong()).isEqualTo(1);
         for (JsonNode row : managerRows.path("list")) {
             assertThat(row.path("storeId").asLong()).isEqualTo(storeA);
+            assertThat(row.path("roleCode").asText()).isEqualTo("CASHIER");
         }
+        // 店长按店长/总部角色筛选被拒 403（严格分层）
+        assertCode(get("/api/admin/accounts?roleCode=MANAGER").header("Authorization", bearer(managerA)), 403);
+        assertCode(get("/api/admin/accounts?roleCode=HQ_ADMIN").header("Authorization", bearer(managerA)), 403);
 
         // 店长传他店：StoreScopeInterceptor 403
         assertCode(get("/api/admin/accounts?storeId=" + storeB).header("Authorization", bearer(managerA)), 403);
@@ -180,10 +188,10 @@ class AccountManagementTest {
         String username = nextUsername("dup");
         seedAccount("CASHIER", store, 1, username);
 
-        assertCode(create(hq, store, createBody(username, "Passw0rd1", "CASHIER")), 4001);
-        assertCode(create(hq, store, createBody(nextUsername("pwd"), "abcdefgh", "CASHIER")), 4001);
-        assertCode(create(hq, store, createBody(nextUsername("pwd"), "12345678", "CASHIER")), 4001);
-        assertCode(create(hq, store, createBody(nextUsername("pwd"), "Ab1", "CASHIER")), 4001);
+        assertCode(create(hq, store, createBody(username, "Passw0rd1", "MANAGER")), 4001);
+        assertCode(create(hq, store, createBody(nextUsername("pwd"), "abcdefgh", "MANAGER")), 4001);
+        assertCode(create(hq, store, createBody(nextUsername("pwd"), "12345678", "MANAGER")), 4001);
+        assertCode(create(hq, store, createBody(nextUsername("pwd"), "Ab1", "MANAGER")), 4001);
         assertCode(create(hq, store, createBody(nextUsername("role"), "Passw0rd1", "BOSS")), 4001);
 
         // 角色存在但已停用
@@ -193,21 +201,23 @@ class AccountManagementTest {
         assertCode(create(hq, store, createBody(nextUsername("off"), "Passw0rd1", offRole)), 4001);
 
         // 门店不存在
-        assertCode(create(hq, 999_999_999L, createBody(nextUsername("store"), "Passw0rd1", "CASHIER")), 4001);
+        assertCode(create(hq, 999_999_999L, createBody(nextUsername("store"), "Passw0rd1", "MANAGER")), 4001);
         // 总部缺 storeId
         assertCode(perform(post("/api/admin/accounts")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(createBody(nextUsername("nostore"), "Passw0rd1", "CASHIER")), hq), 4001);
+                .content(createBody(nextUsername("nostore"), "Passw0rd1", "MANAGER")), hq), 4001);
     }
 
     @Test
-    @DisplayName("越级创建：总部建 HQ_ADMIN 403、店长建 MANAGER 403")
+    @DisplayName("越级创建：总部建 HQ_ADMIN / 收银员 403、店长建 MANAGER 403；店长建本店收银员允许")
     void createRoleEscalationForbidden() throws Exception {
         long store = seedStore();
         String hq = hqToken();
         String manager = seedAccountToken("MANAGER", store);
 
         assertCode(create(hq, 0L, createBody(nextUsername("hq"), "Passw0rd1", "HQ_ADMIN")), 403);
+        // 严格分层：总部只管理店长，不能直接创建收银员等员工账号
+        assertCode(create(hq, store, createBody(nextUsername("hqcash"), "Passw0rd1", "CASHIER")), 403);
         assertCode(create(manager, null, createBody(nextUsername("mgr"), "Passw0rd1", "MANAGER")), 403);
 
         // 店长建本店收银员是允许的
@@ -215,6 +225,115 @@ class AccountManagementTest {
         assertThat(body(created).path("code").asInt()).isZero();
         assertThat(body(created).path("data").path("storeId").asLong()).isEqualTo(store);
         assertThat(body(created).path("data").has("password")).isFalse();
+    }
+
+    @Test
+    @DisplayName("严格分层：总部只管理店长；可查看门店全部账号，但收银员新增/改/重置/角色调整一律 403")
+    void hqManagesManagersOnly() throws Exception {
+        long storeA = seedStore();
+        long storeB = seedStore();
+        String hq = hqToken();
+        long managerA = seedAccount("MANAGER", storeA, 1);
+        long cashierA = seedAccount("CASHIER", storeA, 1);
+        long cashierB = seedAccount("CASHIER", storeB, 1);
+
+        // 总部不能直接创建收银员（收银员由门店店长创建）
+        assertCode(create(hq, storeA, createBody(nextUsername("hqca"), "Passw0rd1", "CASHIER")), 403);
+        assertCode(create(hq, storeB, createBody(nextUsername("hqcb"), "Passw0rd1", "CASHIER")), 403);
+
+        // 总部可查看门店全部账号（店长 + 收银员）
+        JsonNode page = okData(get("/api/admin/accounts?storeId=" + storeA).header("Authorization", bearer(hq)));
+        assertThat(page.path("total").asLong()).isEqualTo(2);
+
+        // 总部不能操作收银员：改名/停用、重置密码、跨店收银员均 403
+        assertCode(perform(put("/api/admin/accounts/" + cashierA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("越级改收银员", "CASHIER", 0)), hq), 403);
+        assertCode(perform(post("/api/admin/accounts/" + cashierA + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"Passw0rd1\"}"), hq), 403);
+        assertCode(perform(put("/api/admin/accounts/" + cashierB)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("越级改他店收银员", "CASHIER", 1)), hq), 403);
+
+        // 总部不能把店长降级为收银员（角色分配也被层级限制）
+        assertCode(perform(put("/api/admin/accounts/" + managerA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("降级店长", "CASHIER", 1)), hq), 403);
+
+        // 总部可正常管理店长：改名、重置密码；补第二名店长后可停用
+        MockHttpServletResponse updated = perform(put("/api/admin/accounts/" + managerA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("店长改名", "MANAGER", 1)), hq);
+        assertThat(body(updated).path("code").asInt()).isZero();
+        assertThat(body(updated).path("data").path("realName").asText()).isEqualTo("店长改名");
+        assertThat(body(perform(post("/api/admin/accounts/" + managerA + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"Another2026\"}"), hq)).path("code").asInt()).isZero();
+        seedAccount("MANAGER", storeA, 1);
+        assertThat(body(perform(put("/api/admin/accounts/" + managerA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("停用店长", "MANAGER", 0)), hq)).path("code").asInt()).isZero();
+    }
+
+    @Test
+    @DisplayName("严格分层：店长只查看/管理本店员工账号；同店其他店长、自己、他店一律 403")
+    void managerListsAndManagesOwnStoreStaffOnly() throws Exception {
+        long storeA = seedStore();
+        long storeB = seedStore();
+        String managerA = seedAccountToken("MANAGER", storeA);
+        long otherManagerA = seedAccount("MANAGER", storeA, 1);
+        long staffA = seedAccount("CASHIER", storeA, 1);
+        long staffB = seedAccount("CASHIER", storeB, 1);
+
+        // 列表只含本店员工账号（不含两名店长）
+        JsonNode page = okData(get("/api/admin/accounts").header("Authorization", bearer(managerA)));
+        assertThat(page.path("total").asLong()).isEqualTo(1);
+        assertThat(page.path("list").get(0).path("id").asLong()).isEqualTo(staffA);
+        assertThat(page.path("list").get(0).path("roleCode").asText()).isEqualTo("CASHIER");
+        // 可按 CASHIER 筛选；按 MANAGER / HQ_ADMIN 筛选 403
+        assertThat(okData(get("/api/admin/accounts?roleCode=CASHIER").header("Authorization", bearer(managerA)))
+                .path("total").asLong()).isEqualTo(1);
+        assertCode(get("/api/admin/accounts?roleCode=MANAGER").header("Authorization", bearer(managerA)), 403);
+        assertCode(get("/api/admin/accounts?roleCode=HQ_ADMIN").header("Authorization", bearer(managerA)), 403);
+
+        // 店长可管理本店收银员：创建、改名、重置密码、停用启用
+        assertCode(create(managerA, storeB, createBody(nextUsername("xstore"), "Passw0rd1", "CASHIER")), 403);
+        MockHttpServletResponse created = create(managerA, null, createBody(nextUsername("staff"), "Passw0rd1", "CASHIER"));
+        assertThat(body(created).path("code").asInt()).isZero();
+        assertThat(body(created).path("data").path("storeId").asLong()).isEqualTo(storeA);
+        long newStaffId = body(created).path("data").path("id").asLong();
+        assertThat(body(perform(put("/api/admin/accounts/" + staffA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("收银员改名", "CASHIER", 1)), managerA)).path("code").asInt()).isZero();
+        assertThat(body(perform(post("/api/admin/accounts/" + staffA + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"Another2026\"}"), managerA)).path("code").asInt()).isZero();
+        assertThat(body(perform(put("/api/admin/accounts/" + newStaffId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("新收银员", "CASHIER", 0)), managerA)).path("code").asInt()).isZero();
+
+        // 店长不能创建店长
+        assertCode(create(managerA, null, createBody(nextUsername("mgr"), "Passw0rd1", "MANAGER")), 403);
+
+        // 店长不能管理同店其他店长（改、降级、重置均 403）
+        assertCode(perform(put("/api/admin/accounts/" + otherManagerA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("越级改店长", "MANAGER", 1)), managerA), 403);
+        assertCode(perform(put("/api/admin/accounts/" + otherManagerA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("越级降级店长", "CASHIER", 1)), managerA), 403);
+        assertCode(perform(post("/api/admin/accounts/" + otherManagerA + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"Passw0rd1\"}"), managerA), 403);
+
+        // 店长不能跨店管理他店收银员
+        assertCode(perform(put("/api/admin/accounts/" + staffB)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("跨店改", "CASHIER", 0)), managerA), 403);
+        assertCode(perform(post("/api/admin/accounts/" + staffB + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"Passw0rd1\"}"), managerA), 403);
     }
 
     @Test
@@ -246,12 +365,13 @@ class AccountManagementTest {
         long otherStore = seedStore();
         String hq = hqToken();
         String username = nextUsername("ign");
-        long id = seedAccount("CASHIER", store, 1, username);
+        // 严格分层下总部只管理店长账号，这里用店长目标验证字段不可篡改
+        long id = seedAccount("MANAGER", store, 1, username);
 
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put("realName", "改名后");
         raw.put("phone", "13900000000");
-        raw.put("roleCode", "CASHIER");
+        raw.put("roleCode", "MANAGER");
         raw.put("status", 1);
         raw.put("username", "hacked_username");
         raw.put("storeId", otherStore);
@@ -297,7 +417,7 @@ class AccountManagementTest {
     }
 
     @Test
-    @DisplayName("最后一名店长：停用 4001、降级为收银员也 4001；有第二名店长后可停用")
+    @DisplayName("最后一名店长：停用 4001、降级为收银员被严格分层 403；有第二名店长后可停用")
     void lastManagerCannotBeDisabledOrDowngraded() throws Exception {
         long store = seedStore();
         String hq = hqToken();
@@ -306,9 +426,10 @@ class AccountManagementTest {
         assertCode(perform(put("/api/admin/accounts/" + onlyManager)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(updateBody("停用唯一店长", "MANAGER", 0)), hq), 4001);
+        // 严格分层：总部只能分配 MANAGER，不能把店长降级为收银员
         assertCode(perform(put("/api/admin/accounts/" + onlyManager)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("降级唯一店长", "CASHIER", 1)), hq), 4001);
+                .content(updateBody("降级唯一店长", "CASHIER", 1)), hq), 403);
 
         // 仍是启用状态，没被误改
         assertThat(count("SELECT COUNT(*) FROM sys_user WHERE id = ? AND status = 1 AND role_code = 'MANAGER'",
@@ -419,7 +540,8 @@ class AccountManagementTest {
     @DisplayName("停用即时生效：停用后该账号已签发令牌下一次请求即 401，重新启用后可再登录")
     void disableTakesEffectImmediately() throws Exception {
         long store = seedStore();
-        String hq = hqToken();
+        // 严格分层：停用收银员由本店店长操作（总部只管店长）
+        String manager = seedAccountToken("MANAGER", store);
         String username = nextUsername("live");
         long id = seedAccount("CASHIER", store, 1, username);
         String token = login(username, DEFAULT_PASSWORD);
@@ -429,7 +551,7 @@ class AccountManagementTest {
 
         assertThat(body(perform(put("/api/admin/accounts/" + id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("停用", "CASHIER", 0)), hq)).path("code").asInt()).isZero();
+                .content(updateBody("停用", "CASHIER", 0)), manager)).path("code").asInt()).isZero();
         assertThat(perform(get("/api/auth/me"), token).getStatus()).as("停用后旧令牌必须 401").isEqualTo(401);
         assertThat(body(perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -439,7 +561,7 @@ class AccountManagementTest {
         // 重新启用后可以登录
         assertThat(body(perform(put("/api/admin/accounts/" + id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("启用", "CASHIER", 1)), hq)).path("code").asInt()).isZero();
+                .content(updateBody("启用", "CASHIER", 1)), manager)).path("code").asInt()).isZero();
         assertThat(login(username, DEFAULT_PASSWORD)).isNotBlank();
     }
 
@@ -449,14 +571,15 @@ class AccountManagementTest {
     @DisplayName("重置密码：新密码可登录、旧密码 4005；响应与操作日志都不含明文")
     void resetPasswordFlow() throws Exception {
         long store = seedStore();
-        String hq = hqToken();
+        // 严格分层：重置收银员密码由本店店长操作（总部只管店长）
+        String manager = seedAccountToken("MANAGER", store);
         String username = nextUsername("reset");
         long id = seedAccount("CASHIER", store, 1, username);
         String newPassword = "NewPass2026";
 
         MockHttpServletResponse response = perform(post("/api/admin/accounts/" + id + "/reset-password")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"newPassword\":\"" + newPassword + "\"}"), hq);
+                .content("{\"newPassword\":\"" + newPassword + "\"}"), manager);
         assertThat(body(response).path("code").asInt()).isZero();
         String raw = response.getContentAsString(StandardCharsets.UTF_8);
         assertThat(raw).as("响应不得回显新密码").doesNotContain(newPassword);
@@ -485,19 +608,20 @@ class AccountManagementTest {
     @DisplayName("操作日志：新增/修改/停用/启用/重置五种动作都落库，detail 不含任何口令")
     void operationLogRecordsAllActions() throws Exception {
         long store = seedStore();
-        String hq = hqToken();
+        // 严格分层：收银员的新增/修改/停用/启用/重置由本店店长操作
+        String manager = seedAccountToken("MANAGER", store);
         String username = nextUsername("log");
         String password = "Passw0rd1";
 
-        long id = body(create(hq, store, createBody(username, password, "CASHIER"))).path("data").path("id").asLong();
+        long id = body(create(manager, null, createBody(username, password, "CASHIER"))).path("data").path("id").asLong();
         perform(put("/api/admin/accounts/" + id).contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("改姓名", "CASHIER", 1)), hq);
+                .content(updateBody("改姓名", "CASHIER", 1)), manager);
         perform(put("/api/admin/accounts/" + id).contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("改姓名", "CASHIER", 0)), hq);
+                .content(updateBody("改姓名", "CASHIER", 0)), manager);
         perform(put("/api/admin/accounts/" + id).contentType(MediaType.APPLICATION_JSON)
-                .content(updateBody("改姓名", "CASHIER", 1)), hq);
+                .content(updateBody("改姓名", "CASHIER", 1)), manager);
         perform(post("/api/admin/accounts/" + id + "/reset-password").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"newPassword\":\"Another2026\"}"), hq);
+                .content("{\"newPassword\":\"Another2026\"}"), manager);
 
         List<Map<String, Object>> logs = jdbcTemplate.queryForList(
                 "SELECT action, detail, object_type FROM operation_log WHERE object_type = 'sys_user' "

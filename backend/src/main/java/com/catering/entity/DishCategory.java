@@ -19,6 +19,8 @@ public class DishCategory {
     private Long id;
 
     private Long storeId;
+    /** 总部菜库模板分类主键；0 表示门店自建。 */
+    private Long templateId;
     private String categoryName;
     private Integer sortNo;
     /** 1 启用 0 禁用。禁用后不进入顾客端菜单，后台仍可见。 */

@@ -1,0 +1,68 @@
+﻿=== I-21 端到端 API 实测 时间=2026-12-18T14:56:19.109Z storeId=1 table=I21F5778801 ===
+
+--- A. 模拟支付回调（签名 + 状态机 + 幂等 + 时延）---
+PASS  样本1 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本1 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本2 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本2 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本3 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本3 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本4 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本4 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本5 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本5 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本6 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本6 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本7 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本7 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本8 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本8 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本9 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本9 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+PASS  样本10 回调 200 且支付单已支付 — status=200 code=0 paymentStatus=1
+PASS  样本10 DB 状态：支付单1/订单3/桌台4 — 1/3/4
+回调处理时延 10 样本: min=9.5 p50=10.8 p95=11.9 max=11.9 ms
+PASS  支付回调处理时延 < 2000ms（max） — max=11.9ms
+PASS  支付回调处理时延 < 2000ms（P95） — p95=11.9ms
+PASS  重复回调幂等 200 — status=200 paymentStatus=1
+PASS  重复回调不重复写日志 — logs=1
+PASS  错误签名 403 — status=403 code=403
+PASS  过期时间戳 4001 — status=400 code=4001 message=回调时间戳已过期
+PASS  未知支付单 404 — status=404
+
+--- B. 订单评价（顾客端 + 后台查看）---
+PASS  未评价状态 reviewed=false — status=200 reviewed=false
+PASS  已结账订单提交评价 200 — status=200 rating=5
+PASS  重复评价 4001 — status=400 code=4001 message=该订单已评价
+PASS  评价后状态 reviewed=true — reviewed=true rating=5
+PASS  未结账订单评价 4004 — status=400 code=4004
+PASS  评分越界 4001 — status=400 code=4001
+PASS  后台评价列表（总部按门店）含本单 — status=200 contains=true
+PASS  店长评价列表（本店）200 — status=200 total=3
+PASS  总部未传 storeId 4001 — status=400 code=4001
+
+--- C. 后厨制作单（内容 + 打印记录 + 状态/权限）---
+PASS  制作单内容 200 且只有 2 条有效明细 — status=200 items=2 printCount=0
+PASS  制作单含桌号/订单号/门店/时间 — tableNo=I21F5778801 orderNo=K21F577880114 store=一号店（演示店）
+PASS  首次打印日志：printCount=1 打印制作单 — count=1 action=打印制作单
+PASS  重打日志：printCount=2 重打制作单 — count=2 action=重打制作单
+PASS  非法打印结果 4001 — status=400 code=4001
+PASS  KDS 带 storeId 参数 4001 — status=400 code=4001
+PASS  总部账号访问制作单 403 — status=403
+PASS  收银员访问制作单 403 — status=403
+PASS  已出餐订单不允许打印制作单 4004 — status=400 code=4004
+
+--- D. 总部统一菜库（模板 storeId=0 + 下发/覆盖）---
+PASS  总部创建模板分类 200 — status=200 id=18
+PASS  总部创建模板菜品（2 规格）200 — status=200 dishId=41 skus=2
+PASS  首次下发：全部启用模板（含演示模板 + 本次 1/1/2）都新建 — status=200 c=4/4 d=5/5 s=6/6
+PASS  门店副本 template_id 关联正确、价格 12.00 — 45/41/12.00/1
+PASS  新建规格默认库存 42 — 42,42
+PASS  门店菜品列表可见下发菜品 — status=200 contains=true
+PASS  再次下发：只更新不再新建 — status=200 cU=4/4 dU=5/5 sU=6/6 cC=0 dC=0 sC=0
+PASS  覆盖模板价 15.00，保留门店下架状态与库存 7 — 15.00/0/7,7
+PASS  店长下发 403 — status=403
+PASS  店长读模板 403 — status=403
+
+合计 55 项，通过 55，失败 0
+清理完成：本次测试的订单/支付单/评价/桌台/模板/门店与日志已删除

@@ -21,7 +21,7 @@ USE `catering_order_dev`;
 -- ---------------------------------------------------------------------------
 INSERT INTO `sys_role` (`role_code`, `role_name`, `permission`, `status`, `store_id`)
 VALUES ('HQ_ADMIN', '总部管理员', 'admin:*', 1, 0),
-       ('MANAGER', '店长', 'store:view,table:manage,dish:view,dish:manage,order:view,kds:view,refund:audit,report:view', 1, 0),
+       ('MANAGER', '店长', 'store:view,table:manage,dish:view,dish:manage,order:view,kds:view,refund:audit,report:view,review:view', 1, 0),
        ('CASHIER', '收银员', 'table:open,order:create,order:settle,order:view,refund:apply,dish:view', 1, 0)
 ON DUPLICATE KEY UPDATE `role_name` = VALUES(`role_name`),
                         `permission` = VALUES(`permission`);

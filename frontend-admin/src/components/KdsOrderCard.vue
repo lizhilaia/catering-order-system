@@ -9,11 +9,15 @@ import { ORDER_STATUS } from '@/constants/orderStatus'
  * 状态标签一律用接口给的 statusLabel（后端 OrderStatus 映射），本组件只用 status 决定配色与按钮。
  */
 const props = defineProps<{ order: KdsOrder; loading: boolean }>()
-const emit = defineEmits<{ (event: 'accept'): void; (event: 'ready'): void }>()
+const emit = defineEmits<{ (event: 'accept'): void; (event: 'ready'): void; (event: 'print'): void }>()
 
 const tone = computed(() => kdsTone(props.order.status))
 const canAccept = computed(() => props.order.status === ORDER_STATUS.PENDING)
 const canReady = computed(() => props.order.status === ORDER_STATUS.COOKING)
+/** 后厨制作单：待接单与制作中可打印（已出餐/终态不再打印）。 */
+const canPrint = computed(
+  () => props.order.status === ORDER_STATUS.PENDING || props.order.status === ORDER_STATUS.COOKING
+)
 
 function formatTime(value: string | null): string {
   if (!value) {
@@ -83,6 +87,15 @@ const readyText = computed(() => formatTime(props.order.readyAt))
         出餐
       </el-button>
       <span v-else class="action-done">已出餐{{ readyText ? ` · ${readyText}` : '' }}</span>
+      <el-button
+        v-if="canPrint"
+        size="large"
+        class="ticket-btn"
+        data-testid="ticket-btn"
+        @click="emit('print')"
+      >
+        打印制作单
+      </el-button>
     </footer>
   </article>
 </template>
@@ -207,13 +220,22 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 .card-actions {
   margin-top: auto;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .action {
   width: 100%;
   height: 64px;
   font-size: 28px;
+}
+
+.ticket-btn {
+  width: 100%;
+  height: 56px;
+  margin-left: 0;
+  font-size: 27px;
 }
 
 .action-done {

@@ -6,12 +6,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
 import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus'
-import { storeApi, type StoreVO } from '@/api/store'
+import { storeApi } from '@/api/store'
 import {
   CATEGORY_PAGE_SIZE,
   DISH_SORTS,
   dishApi,
   dishCategoryApi,
+  dishTemplateApi,
   imageSrc,
   uploadApi,
   type DishCategoryVO,
@@ -26,9 +27,11 @@ import { PERMISSIONS } from '@/auth/perms'
 const userStore = useUserStore()
 const canSwitchStore = computed(() => userStore.isHq)
 const canManage = computed(() => userStore.can(PERMISSIONS.DISH_MANAGE))
+/** 总部门店选择器里的 0 号选项 = 总部菜库模板；模板行存在 store_id=0，仅总部可见可改。 */
+const isTemplateMode = computed(() => canSwitchStore.value && activeStoreId.value === 0)
 
 const loading = ref(false)
-const stores = ref<StoreVO[]>([])
+const stores = ref<{ id: number; storeName: string }[]>([])
 const activeStoreId = ref<number | null>(null)
 const categories = ref<DishCategoryVO[]>([])
 
@@ -45,6 +48,12 @@ const editingId = ref<number | null>(null)
 const saving = ref(false)
 const uploading = ref(false)
 const formRef = ref<FormInstance>()
+
+const publishVisible = ref(false)
+const publishing = ref(false)
+const publishStoreIds = ref<number[]>([])
+const publishDefaultStock = ref(100)
+const publishableStores = computed(() => stores.value.filter((s) => s.id !== 0))
 
 interface EditableSku {
   /** 既有规格带 id，新增为空 */
@@ -80,9 +89,34 @@ function targetStoreId(): number | undefined {
 
 async function loadStores() {
   const data = await storeApi.page(1, 200)
-  stores.value = data.list
-  if (!activeStoreId.value && data.list.length > 0) {
-    activeStoreId.value = data.list[0].id
+  const options = data.list.map((s) => ({ id: s.id, storeName: s.storeName }))
+  stores.value = canSwitchStore.value ? [{ id: 0, storeName: '总部菜库（模板）' }, ...options] : options
+  if (activeStoreId.value === null && options.length > 0) {
+    activeStoreId.value = options[0].id
+  }
+}
+
+function openPublish() {
+  publishStoreIds.value = []
+  publishDefaultStock.value = 100
+  publishVisible.value = true
+}
+
+async function submitPublish() {
+  if (publishStoreIds.value.length === 0) {
+    ElMessage.warning('请至少选择一家门店')
+    return
+  }
+  publishing.value = true
+  try {
+    const data = await dishTemplateApi.publish({
+      storeIds: publishStoreIds.value,
+      defaultStock: publishDefaultStock.value
+    })
+    ElMessage.success(`已下发到 ${data.results.length} 家门店`)
+    publishVisible.value = false
+  } finally {
+    publishing.value = false
   }
 }
 
@@ -301,9 +335,23 @@ onMounted(async () => {
         <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
         </el-select>
         <el-button v-if="canManage" type="primary" @click="openCreate">新增菜品</el-button>
+        <el-button
+          v-if="isTemplateMode && canManage"
+          type="primary"
+          plain
+          data-testid="publish-btn"
+          @click="openPublish"
+        >
+          下发到门店
+        </el-button>
 
       </div>
     </template>
+
+    <p v-if="isTemplateMode" class="template-hint" data-testid="template-hint">
+      当前维护的是<b>总部菜库模板</b>（统一菜品与建议价格）。点击「下发到门店」同步到所选门店；
+      门店本地改价、库存与上下架状态不会被覆盖。
+    </p>
 
     <div class="filters">
       <el-select v-model="filterCategoryId" placeholder="全部分类" clearable class="filter-item">
@@ -445,6 +493,26 @@ onMounted(async () => {
         <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
       </template>
     </el-drawer>
+
+    <el-dialog v-model="publishVisible" title="下发总部菜库到门店" width="480px" data-testid="publish-dialog">
+      <el-form label-width="100px">
+        <el-form-item label="目标门店">
+          <el-checkbox-group v-model="publishStoreIds" class="store-checks">
+            <el-checkbox v-for="s in publishableStores" :key="s.id" :value="s.id">{{ s.storeName }}</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="新规格库存">
+          <el-input-number v-model="publishDefaultStock" :min="0" :max="999999" />
+          <span class="field-hint">仅新建规格使用；已有规格保留门店库存与上下架状态</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="publishVisible = false">取消</el-button>
+        <el-button type="primary" :loading="publishing" data-testid="publish-submit" @click="submitPublish">
+          确认下发
+        </el-button>
+      </template>
+    </el-dialog>
   </PageShell>
 </template>
 
@@ -453,6 +521,22 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.template-hint {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.store-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .store-switch {

@@ -74,6 +74,12 @@ jwt:
 qr:
   sign-secret: ${QR_SIGN_SECRET}
 
+# 模拟支付回调签名（不接真实支付通道）：签名原文 "payNo|timestamp"，HMAC-SHA256 后 Base64Url 编码；
+# 密钥优先取 PAY_CALLBACK_SECRET，未单独配置时回退 QR_SIGN_SECRET；时间戳窗口默认 300 秒。
+payment:
+  callback-secret: ${PAY_CALLBACK_SECRET:${QR_SIGN_SECRET}}
+  callback-max-skew-seconds: ${PAY_CALLBACK_MAX_SKEW_SECONDS:300}
+
 # 访客令牌（I-05）：顾客扫码进店不登录，以二维码签名换 30 分钟 scope=guest 令牌。
 # 与员工令牌共用签名密钥，靠 scope 声明区分；有效期短是因为令牌只绑桌台、不绑人。
 guest-token:

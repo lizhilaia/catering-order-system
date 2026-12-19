@@ -1,0 +1,123 @@
+=== 演示数据清理与重建 时间=2026-12-18 22:37:36 ===
+
+== [BEFORE] catering_order_dev 表行数 ==
+biz_order	163
+dining_table	164
+dish	20
+dish_category	8
+dish_sku	23
+operation_log	845
+order_item	179
+order_review	1
+payment_record	21
+refund_item	5
+refund_record	5
+shift_record	4
+store	9
+sys_role	3
+sys_user	8
+== [BEFORE] catering_order_dev 测试残留样例 ==
+stores	9
+users	8
+tables	164
+dishes	20
+orders	163
+logs	845
+reviews	1
+== [BEFORE] 数据库清单 ==
+catering_order_dev
+catering_order_i08_test
+catering_order_legacy
+catering_order_test
+catering_order_test_iso
+=== 演示数据重建后 API 实测 时间=2026-12-18T14:39:23.911Z ===
+PASS  健康检查 up
+PASS  账号登录 admin — HQ_ADMIN / 总部 / perms=1
+PASS  账号登录 manager01 — MANAGER / 一号店（演示店） / perms=9
+PASS  账号登录 manager02 — MANAGER / 二号店（隔离验证店） / perms=9
+PASS  账号登录 cashier01 — CASHIER / 一号店（演示店） / perms=6
+PASS  账号登录 cashier02 — CASHIER / 二号店（隔离验证店） / perms=6
+PASS  停用账号 manager_off 被拒 — http=400 code=4005 msg=账号或密码错误
+PASS  manager01 /me 含 review:view — perms=store:view,table:manage,dish:view,dish:manage,review:view,report:view,order:view,refund:audit,kds:view
+PASS  总部门店列表 2 家 — S001:一号店（演示店） / S002:二号店（隔离验证店）
+PASS  一号店桌台 6 张 — A01:0 A02:0 A03:0 A04:2 A05:3 A06:0
+PASS  桌台状态与在途订单一致(A04=2 已下单/A05=3 待结账) — A04=2 A05=3
+PASS  二号店店长仅看本店 4 张桌台(B04=2 已下单) — B01:0 B02:0 B03:0 B04:2
+PASS  一号店分类 5 个 — 热菜/凉菜/主食/饮品/汤羹
+PASS  二号店分类 3 个 — 二号店·招牌/二号店·饮品/二号店·主食
+PASS  总部菜库模板分类 3 个 — 总部·招牌菜/总部·主食/总部·饮品
+PASS  一号店菜品 18 个 — total=18
+PASS  二号店菜品 10 个 — total=10
+PASS  总部菜库模板菜品 4 个 — total=4
+PASS  manager01 订单 15 笔 — total=15
+PASS  manager02 订单 7 笔 — total=7
+PASS  manager01 已结账订单 11 笔 — total=11
+PASS  admin 按门店查一号店 15 笔 — total=15
+PASS  manager01 评价 8 条 — total=8
+PASS  manager02 评价 4 条 — total=4
+PASS  收银员调评价列表 403 — http=403
+PASS  一号店 KDS 2 单(制作中+已出餐待结账) — A04:1 A05:2
+PASS  二号店 KDS 1 单(待接单) — B04:0
+PASS  一号店待审核退款 1 笔(单品 10.00) — S001202612170003:10:凉拌木耳口味偏咸，顾客申请退单品
+PASS  二号店待审核退款 0 笔 — count=0
+PASS  cashier01 当前无进行中班次(可演示开班) — data=null
+PASS  manager01 查看本店历史班次 #1 通过 — check={"matched":true,"cashAmount":53,"onlineAmount":112,"refundAmount":0,"discountAmount":2,"orderCount":3,"realtimeCashAmount":53,"realtimeOnlineAmount":112,"realtimeRefundAmount":0,"realtimeDiscountAmount":2,"realtimeOrderCount":3}
+PASS  manager02 查看本店历史班次 #4 通过 — check={"matched":true,"cashAmount":0,"onlineAmount":190,"refundAmount":0,"discountAmount":6,"orderCount":2,"realtimeCashAmount":0,"realtimeOnlineAmount":190,"realtimeRefundAmount":0,"realtimeDiscountAmount":6,"realtimeOrderCount":2}
+PASS  manager01 跨店查二号店班次 403 — http=403
+PASS  一号店今日报表 营收165/订单3/取消1 — {"grossRevenue":165,"refundAmount":0,"pendingRefundAmount":0,"netRevenue":165,"discountAmount":2,"orderCount":3,"refundedOrderCount":0,"cancelledCount":1}
+PASS  二号店今日报表 营收90/订单1 — {"grossRevenue":90,"refundAmount":0,"pendingRefundAmount":0,"netRevenue":90,"discountAmount":0,"orderCount":1,"refundedOrderCount":0,"cancelledCount":0}
+PASS  一号店近7日报表 毛额828/退款54/净额774/待审10/已取消1 — {"grossRevenue":828,"refundAmount":54,"pendingRefundAmount":10,"netRevenue":774,"discountAmount":37,"orderCount":12,"refundedOrderCount":1,"cancelledCount":1}
+PASS  A01 桌码换访客令牌成功 — tableNo=A01
+PASS  顾客端一号店分类5个/在售菜品17个(下架不出现) — cats=5 dishes=17
+PASS  售罄样例保留(鱼香肉丝) — soldOut=鱼香肉丝
+PASS  顾客端二号店独立菜单 10 个菜品 — dishes=10
+合计 40 项，通过 40，失败 0
+
+注：首轮 39/40 系断言把「近7日毛额」误写成净额（报表口径毛额含已退款订单），修正断言口径后复跑 40/40，演示数据未改动。
+=== 清理后最终状态 时间=2026-12-18 22:41:23 ===
+== [AFTER] 数据库清单 ==
+catering_order_dev
+catering_order_legacy
+catering_order_test_iso
+== [AFTER] catering_order_dev 演示数据统计 ==
+stores	2
+users	6
+tables	10
+categories	11
+dishes	32
+skus	35
+orders	22
+items	81
+payments	19
+reviews	12
+refunds	2
+refund_items	4
+shifts	4
+operation_logs	0
+== [AFTER] 演示数据逻辑校验（全部应为 0） ==
+金额不一致订单  0
+订单/支付状态不一致  0
+评价非已结账订单  0
+班次存储与实时口径差异  0
+== [AFTER] 测试库干净基线（schema + init_data） ==
+stores	2
+users	4
+tables	3
+categories	5
+dishes	8
+skus	11
+orders	0
+reviews	0
+logs	0
+== [AFTER] Redis ==
+redis db0=0 db1=0
+== [AFTER] uploads 目录 ==
+entries=0 exists=True
+== 后端测试（干净 test_iso 基线上全量 clean test） ==
+247 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS（完整日志 docs/evidence/i21-backend-test.txt）
+== 服务状态 ==
+PORT 8080 UP pid=24736
+PORT 5173 UP pid=16344
+PORT 5174 UP pid=24252
+PORT 6379 UP pid=20828 20828
+MySQL80 Running

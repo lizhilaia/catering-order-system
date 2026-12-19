@@ -113,6 +113,30 @@ export const dishCategoryApi = {
   remove: (categoryId: number) => http.delete<never, void>(`/admin/dish-categories/${categoryId}`)
 }
 
+export interface DishTemplatePublishResult {
+  storeId: number
+  storeName: string
+  categoriesCreated: number
+  categoriesUpdated: number
+  dishesCreated: number
+  dishesUpdated: number
+  skusCreated: number
+  skusUpdated: number
+}
+
+export interface DishTemplatePublishPayload {
+  storeIds: number[]
+  defaultStock?: number
+}
+
+/** 总部菜库下发（仅 HQ_ADMIN）：把 storeId=0 的模板下发到所选门店。 */
+export const dishTemplateApi = {
+  publish: (payload: DishTemplatePublishPayload) =>
+    http
+      .post<never, { results: DishTemplatePublishResult[] }>('/admin/dish-templates/publish', payload)
+      .then((data) => data as { results: DishTemplatePublishResult[] })
+}
+
 export const dishApi = {
   page: (params: DishQuery) =>
     http

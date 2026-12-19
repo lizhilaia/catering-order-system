@@ -1,0 +1,18 @@
+﻿PASS  店长登录成功
+PASS  桌台列表加载并出现「二维码」按钮
+PASS  点击「二维码」弹出弹窗并渲染 PNG 二维码图片
+PASS  扫码链接为 http://localhost:5174 的 H5 地址且签名格式正确 — http://localhost:5174/#/pages/index/index?storeId=1&tableId=1&sig=RIQvVi-D2ER8xuts9430ZUMndao1KQtqlnWXu_qwEZ0
+PASS  真实解码弹窗二维码图片 = 扫码链接 — http://localhost:5174/#/pages/index/index?storeId=1&tableId=1&sig=RIQvVi-D2ER8xuts9430ZUMndao1KQtqlnWXu_qwEZ0
+PASS  扫码链接在顾客端 H5 换取访客令牌成功 — code=0 tableNo=A01 store=一号店（演示店）
+PASS  凭访客令牌拉取菜单成功 — code=0 dishes=17
+PASS  弹窗显示门店名称 — 一号店（演示店）
+PASS  新增桌台对话框打开
+PASS  新增桌台后自动弹出该桌二维码 — http://localhost:5174/#/pages/index/index?storeId=1&tableId=414&sig=Wk9kGtn6DyDeDHlAoYknmIlMQvJsP7-oK6pne4ZOFSE
+PASS  新桌二维码链接不同于旧桌且带新 tableId
+PASS  真实解码新桌二维码图片 = 新桌扫码链接 — http://localhost:5174/#/pages/index/index?storeId=1&tableId=414&sig=Wk9kGtn6DyDeDHlAoYknmIlMQvJsP7-oK6pne4ZOFSE
+PASS  列表已刷新并出现新增的桌台 QRD19 — QRD19 大厅 4 空闲 二维码 修改 删除
+PASS  点击「下载 PNG」得到 桌台QRD19-二维码.png — 桌台QRD19-二维码.png
+PASS  下载的 PNG 解码后 = 新桌扫码链接 — 10085B -> http://localhost:5174/#/pages/index/index?storeId=1&tableId=...
+PASS  控制台 0 错误 — no console errors
+INFO 新建桌台 QRD19 tableId=414
+合计 16 通过 / 0 失败

@@ -113,3 +113,34 @@ export interface CustomerOrderDetail {
 export function fetchOrder(orderNo: string): Promise<CustomerOrderDetail> {
   return request<CustomerOrderDetail>(`/api/customer/order/${encodeURIComponent(orderNo)}`)
 }
+/** 订单评价状态：未评价时 reviewed=false，其余字段为 null。 */
+export interface CustomerReviewStatus {
+  reviewed: boolean
+  rating: number | null
+  content: string | null
+  createdAt: string | null
+}
+
+/** 提交评价入参：评分 1-5 星必填，内容选填最多 500 字。 */
+export interface CustomerReviewPayload {
+  rating: number
+  content?: string
+}
+
+/** 评价结果，与后端 CustomerReviewVO 一致。 */
+export interface CustomerReview {
+  orderNo: string
+  rating: number
+  content: string
+  createdAt: string
+}
+
+/** 查询本单评价状态：订单号 + 令牌门店 + 令牌桌台三重校验。 */
+export function fetchReviewStatus(orderNo: string): Promise<CustomerReviewStatus> {
+  return request<CustomerReviewStatus>(`/api/customer/order/${encodeURIComponent(orderNo)}/review`)
+}
+
+/** 提交评价：仅已结账订单可评；一单一条，重复评价返回 4001 可展示文案。 */
+export function submitReview(orderNo: string, payload: CustomerReviewPayload): Promise<CustomerReview> {
+  return request<CustomerReview>(`/api/customer/order/${encodeURIComponent(orderNo)}/review`, 'POST', payload)
+}

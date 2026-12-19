@@ -20,6 +20,7 @@ import com.catering.dto.PosOpenOrderRequest;
 import com.catering.dto.PosOrderDetailVO;
 import com.catering.dto.PosOrderItemVO;
 import com.catering.dto.PosPaymentVO;
+import com.catering.dto.PaymentCallbackVO;
 import com.catering.dto.PosQuantityRequest;
 import com.catering.dto.PosRemarkRequest;
 import com.catering.dto.PosSettleRequest;
@@ -87,6 +88,7 @@ public class PosOrderService {
     static final String ACTION_SETTLE = "结算";
     static final String ACTION_PAY_SUCCESS = "支付成功";
     static final String ACTION_MOCK_PAY = "模拟支付成功";
+    static final String ACTION_CALLBACK_MOCK = "模拟支付回调";
 
     /** 模拟支付单标识前缀：只做展示，不含任何真实支付链接。 */
     static final String MOCK_PREFIX = "MOCKPAY:";
@@ -102,6 +104,7 @@ public class PosOrderService {
     private final CustomerDishService customerDishService;
     private final OperationLogService operationLog;
     private final PushService pushService;
+    private final PaymentCallbackSigner callbackSigner;
 
     // ------------------------------------------------------------------ 查询
 
@@ -345,11 +348,53 @@ public class PosOrderService {
         return aggregate(storeId, table);
     }
 
+    /**
+     * 结算时自动补「发起结账」：桌台 2→3（调用方已持有桌台行锁且在结算事务内）。
+     *
+     * <p>与 {@link #checkout} 同一套前置条件：该桌存在未结账订单且全部已出餐。
+     * 未全部出餐抛 4002「仍有 N 张订单未出餐，不允许结算」，桌台与订单都不改动。
+     */
+    private void autoCheckoutWithinSettle(LoginUser user, Long storeId, DiningTable table) {
+        List<BizOrder> unpaid = unpaidOrders(storeId, table.getId());
+        if (unpaid.isEmpty()) {
+            throw new BizException(ErrorCode.TABLE_UNAVAILABLE, "该桌没有未结账订单，不允许结算");
+        }
+        long notReady = unpaid.stream()
+                .filter(order -> !Integer.valueOf(OrderStatus.READY.getCode()).equals(order.getStatus()))
+                .count();
+        if (notReady > 0) {
+            throw new BizException(ErrorCode.TABLE_UNAVAILABLE,
+                    "桌台当前为「" + statusOf(table.getStatus()).getLabel() + "」，仍有 "
+                            + notReady + " 张订单未出餐，不允许结算");
+        }
+        int rows = tableMapper.update(null, new LambdaUpdateWrapper<DiningTable>()
+                .eq(DiningTable::getId, table.getId())
+                .eq(DiningTable::getStoreId, storeId)
+                .eq(DiningTable::getStatus, DiningTableStatus.ORDERED.getCode())
+                .set(DiningTable::getStatus, DiningTableStatus.PENDING_PAYMENT.getCode()));
+        if (rows == 0) {
+            throw tableChanged(table.getId(), storeId, ACTION_SETTLE);
+        }
+        table.setStatus(DiningTableStatus.PENDING_PAYMENT.getCode());
+        BigDecimal total = unpaid.stream().map(order -> money(order.getPayAmount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        operationLog.record(user, ACTION_CHECKOUT, OperationLogService.OBJECT_TABLE, table.getId(),
+                "桌台 " + table.getTableNo() + " 2→3（结算时自动发起结账），订单 " + unpaid.size()
+                        + " 张，应收合计 " + money(total));
+        pushService.pushTableStatusAfterCommit(storeId, table.getId(), DiningTableStatus.PENDING_PAYMENT.getCode());
+    }
+
     // ------------------------------------------------------------------ 结算
 
     /**
-     * 结算：订单必须 2（否则 4004）、桌台必须 3（否则 4002）。
-     * 现金/银行卡即时完成；微信/支付宝只生成待支付的模拟支付单，订单保持 2，等演示触发或轮询确认。
+     * 结算：订单必须 2（否则 4004）；桌台允许 2 已下单或 3 待结账，其他状态 4002。
+     *
+     * <p>桌台仍为 2（已下单）时，在<b>同一事务、同一把桌台行锁</b>内自动补做「发起结账」
+     * （校验该桌所有未结账订单都已出餐 → 桌台 2→3 → 记「发起结账」日志 → 推 TABLE_STATUS(3)），
+     * 之后继续原有结算；未全部出餐时 4002 并提示「仍有 N 张订单未出餐，不允许结算」。
+     * 若后续结算失败（折扣超限等），整个事务回滚，不会留下「已发起结账但未结算」的半状态。
+     *
+     * <p>现金/银行卡即时完成；微信/支付宝只生成待支付的模拟支付单，订单保持 2，等演示触发或轮询确认。
      */
     @Transactional
     public PosSettleVO settle(LoginUser user, Long orderId, PosSettleRequest request) {
@@ -371,12 +416,21 @@ public class PosOrderService {
             throw tableMissing(snapshot.getTableId(), storeId);
         }
         BizOrder order = lockOrder(storeId, orderId);
-        if (!Integer.valueOf(OrderStatus.READY.getCode()).equals(order.getStatus())) {
+        // 终态/异常订单（已结账、已取消、已退款等）先按既有口径 4004，不因桌台状态改变提示
+        int currentStatus = order.getStatus() == null ? -1 : order.getStatus();
+        if (currentStatus != OrderStatus.PENDING.getCode()
+                && currentStatus != OrderStatus.COOKING.getCode()
+                && currentStatus != OrderStatus.READY.getCode()) {
             throw orderNotAllowed(order, ACTION_SETTLE);
         }
-        if (!isTableStatus(table, DiningTableStatus.PENDING_PAYMENT)) {
+        if (isTableStatus(table, DiningTableStatus.ORDERED)) {
+            autoCheckoutWithinSettle(user, storeId, table);
+        } else if (!isTableStatus(table, DiningTableStatus.PENDING_PAYMENT)) {
             throw new BizException(ErrorCode.TABLE_UNAVAILABLE,
-                    "桌台当前为「" + statusOf(table.getStatus()).getLabel() + "」，不允许结算（请先发起结账）");
+                    "桌台当前为「" + statusOf(table.getStatus()).getLabel() + "」，不允许结算");
+        }
+        if (!Integer.valueOf(OrderStatus.READY.getCode()).equals(order.getStatus())) {
+            throw orderNotAllowed(order, ACTION_SETTLE);
         }
 
         Breakdown breakdown = computeDiscount(user, activeItems(orderId), request);
@@ -514,6 +568,98 @@ public class PosOrderService {
         pushService.pushOrderStatusAfterCommit(storeId, order.getOrderNo(),
                 OrderStatus.READY.getCode(), OrderStatus.SETTLED.getCode());
         return toPaymentVO(requirePayment(storeId, payNo));
+    }
+
+    /**
+     * 模拟支付回调（第三方支付通道语义，公开端点 + HMAC 签名）：验签 → 时间戳窗口 → 状态机 → 幂等。
+     *
+     * <p>与 {@link #mockSuccess} 的区别：没有员工令牌，支付单按 payNo 直接定位；
+     * 已支付 / 订单已结账的重复回调一律返回 200 当前状态（幂等，不新增日志、不改单）；
+     * 支付单已关闭或订单未出餐 4004；签名错误 403；时间戳超出窗口 4001。
+     * 与 mockSuccess 复用同一套锁顺序（桌台行 → 条件更新支付单 → 条件更新订单）与状态规则。
+     */
+    @Transactional
+    public PaymentCallbackVO mockCallback(String payNoRaw, Long timestamp, String sign) {
+        if (payNoRaw == null || payNoRaw.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "payNo 不能为空");
+        }
+        if (timestamp == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "timestamp 不能为空");
+        }
+        if (sign == null || sign.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "sign 不能为空");
+        }
+        String payNo = payNoRaw.trim();
+        if (!callbackSigner.timestampFresh(timestamp)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "回调时间戳已过期");
+        }
+        if (!callbackSigner.verify(payNo, timestamp, sign)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "支付回调签名校验失败");
+        }
+        PaymentRecord payment = findPaymentByPayNo(payNo);
+        if (payment == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "支付单不存在");
+        }
+        Long storeId = payment.getStoreId();
+        BizOrder order = orderMapper.selectById(payment.getOrderId());
+        if (order == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "订单不存在");
+        }
+        if (Integer.valueOf(OrderStatus.SETTLED.getCode()).equals(order.getStatus())) {
+            // 幂等：订单已结账（可能是其他方式先结或重复回调），仍待支付的旧单关闭，不重复改单
+            if (Integer.valueOf(PaymentStatus.PENDING.getCode()).equals(payment.getStatus())) {
+                paymentMapper.update(null, new LambdaUpdateWrapper<PaymentRecord>()
+                        .eq(PaymentRecord::getId, payment.getId())
+                        .eq(PaymentRecord::getStatus, PaymentStatus.PENDING.getCode())
+                        .set(PaymentRecord::getStatus, PaymentStatus.CLOSED.getCode()));
+            }
+            return toCallbackVO(reloadPayment(payNo));
+        }
+        if (Integer.valueOf(PaymentStatus.PAID.getCode()).equals(payment.getStatus())) {
+            return toCallbackVO(payment);
+        }
+        if (Integer.valueOf(PaymentStatus.CLOSED.getCode()).equals(payment.getStatus())) {
+            throw new BizException(ErrorCode.ORDER_STATUS_NOT_ALLOWED,
+                    "支付单当前为「" + PaymentStatus.labelOf(payment.getStatus()) + "」，不允许支付");
+        }
+        if (!Integer.valueOf(OrderStatus.READY.getCode()).equals(order.getStatus())) {
+            throw new BizException(ErrorCode.ORDER_STATUS_NOT_ALLOWED,
+                    "订单当前为「" + OrderStatus.labelOf(order.getStatus()) + "」，不允许支付");
+        }
+        DiningTable table = lockTable(storeId, order.getTableId());
+        if (table == null) {
+            throw tableMissing(order.getTableId(), storeId);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int paid = paymentMapper.update(null, new LambdaUpdateWrapper<PaymentRecord>()
+                .eq(PaymentRecord::getId, payment.getId())
+                .eq(PaymentRecord::getStoreId, storeId)
+                .eq(PaymentRecord::getStatus, PaymentStatus.PENDING.getCode())
+                .set(PaymentRecord::getStatus, PaymentStatus.PAID.getCode())
+                .set(PaymentRecord::getPaidAt, now));
+        if (paid == 0) {
+            // 并发下已被处理：不再改单，返回最新支付状态（幂等）
+            return toCallbackVO(reloadPayment(payNo));
+        }
+        int rows = orderMapper.update(null, new LambdaUpdateWrapper<BizOrder>()
+                .eq(BizOrder::getId, order.getId())
+                .eq(BizOrder::getStoreId, storeId)
+                .eq(BizOrder::getStatus, OrderStatus.READY.getCode())
+                .set(BizOrder::getStatus, OrderStatus.SETTLED.getCode())
+                .setSql("settled_at = NOW()"));
+        if (rows == 0) {
+            throw orderNotAllowed(reloadOrder(order.getId()), "支付");
+        }
+        markTablePendingClean(storeId, table.getId());
+        operationLog.recordSystem(storeId, "支付回调（模拟）", ACTION_CALLBACK_MOCK,
+                OperationLogService.OBJECT_ORDER, order.getId(),
+                "订单 " + order.getOrderNo() + " 模拟支付回调成功 支付单=" + payNo
+                        + " 金额=" + payment.getAmount());
+        log.info("POS 模拟支付回调 storeId={} orderNo={} payNo={} amount={}",
+                storeId, order.getOrderNo(), payNo, payment.getAmount());
+        pushService.pushOrderStatusAfterCommit(storeId, order.getOrderNo(),
+                OrderStatus.READY.getCode(), OrderStatus.SETTLED.getCode());
+        return toCallbackVO(reloadPayment(payNo));
     }
 
     // ------------------------------------------------------------------ 优惠计算
@@ -771,6 +917,25 @@ public class PosOrderService {
             throw new BizException(ErrorCode.NOT_FOUND, "订单明细不存在");
         }
         return item;
+    }
+
+    private PaymentRecord findPaymentByPayNo(String payNo) {
+        return paymentMapper.selectOne(new LambdaQueryWrapper<PaymentRecord>()
+                .eq(PaymentRecord::getPayNo, payNo.trim())
+                .last("LIMIT 1"));
+    }
+
+    private PaymentRecord reloadPayment(String payNo) {
+        PaymentRecord payment = findPaymentByPayNo(payNo);
+        if (payment == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "支付单不存在");
+        }
+        return payment;
+    }
+
+    private PaymentCallbackVO toCallbackVO(PaymentRecord payment) {
+        return new PaymentCallbackVO(payment.getPayNo(), payment.getOrderNo(), payment.getStatus(),
+                PaymentStatus.labelOf(payment.getStatus()), payment.getPaidAt());
     }
 
     private PaymentRecord requirePayment(Long storeId, String payNo) {

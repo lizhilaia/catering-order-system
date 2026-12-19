@@ -50,6 +50,9 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             new PublicEndpoint("POST", "/api/customer/guest-token", "扫码换访客令牌（I-05）：以二维码签名 sig 换取 30 分钟 "
                     + "scope=guest 令牌；返回体只含令牌与桌台/门店展示信息，不做写操作"),
             new PublicEndpoint("GET", "/api/health", "依赖探针：返回体不含任何业务数据，不做写操作"),
+            new PublicEndpoint("POST", "/api/pay/callback/mock",
+                    "模拟支付回调（签名校验）：第三方支付通道的异步回调入口，以 HMAC 签名 + 时间戳窗口鉴权，"
+                            + "不依赖员工/访客令牌；只推进已出餐订单的模拟支付单，返回体仅含支付单号/订单号/状态"),
             new PublicEndpoint("GET", "/uploads/**", "菜品图片只读访问（I-04）：顾客端 <img> 无法携带令牌，"
                     + "且图片本身即公开展示内容；只映射 GET，落盘路径由服务端生成，防 ../ 穿越"),
             new PublicEndpoint("*", "/v3/api-docs/**", "接口文档数据"),

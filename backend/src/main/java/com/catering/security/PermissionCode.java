@@ -26,6 +26,8 @@ public enum PermissionCode {
     TABLE_MANAGE("table:manage", "桌台维护", End.ADMIN, Role.MANAGER),
     DISH_VIEW("dish:view", "菜品查看", End.ADMIN, Role.CASHIER),
     DISH_MANAGE("dish:manage", "菜品与规格维护", End.ADMIN, Role.MANAGER),
+    DISH_TEMPLATE("dish:template", "总部菜库模板", End.ADMIN, Role.HQ_ADMIN),
+    REVIEW_VIEW("review:view", "评价管理", End.ADMIN, Role.MANAGER),
     ACCOUNT_MANAGE("account:manage", "员工账号维护", End.ADMIN, Role.MANAGER),
     REPORT_VIEW("report:view", "统计报表", End.ADMIN, Role.MANAGER),
     ORDER_VIEW("order:view", "订单查询", End.ADMIN, Role.CASHIER),
@@ -63,6 +65,10 @@ public enum PermissionCode {
     public static final String DISH_VIEW_CODE = "dish:view";
     /** 菜品与规格维护权限码（分类、菜品、SKU、库存、图片上传），最小角色 MANAGER。 */
     public static final String DISH_MANAGE_CODE = "dish:manage";
+    /** 总部菜库模板下发权限码，最小角色 HQ_ADMIN：只有总部能把模板菜品下发到门店。 */
+    public static final String DISH_TEMPLATE_CODE = "dish:template";
+    /** 评价管理权限码，最小角色 MANAGER：评价管理由各门店店长负责，收银员不可见。 */
+    public static final String REVIEW_VIEW_CODE = "review:view";
     /**
      * 订单查询权限码，最小角色 CASHIER：收银台看单与后台订单列表都要用，不抬到 MANAGER。
      * I-07 起供 {@code @RequirePermission} 引用，清单里没有第二个来源。

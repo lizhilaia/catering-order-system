@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS `dining_table` (
 CREATE TABLE IF NOT EXISTS `dish_category` (
     `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     `store_id`    BIGINT       NOT NULL COMMENT '门店标识',
+    `template_id`  BIGINT       NOT NULL DEFAULT 0 COMMENT '总部菜库模板分类主键，0 表示门店自建',
     `category_name` VARCHAR(64) NOT NULL COMMENT '分类名称',
     `sort_no`     INT          NOT NULL DEFAULT 0 COMMENT '排序号，升序展示',
     `status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 禁用',
@@ -104,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `dish_category` (
     `deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
     PRIMARY KEY (`id`),
     KEY `idx_category_store` (`store_id`, `sort_no`, `deleted`),
+    KEY `idx_category_store_template` (`store_id`, `template_id`, `deleted`),
     -- 同店分类名唯一性由服务层事务内校验，索引只支撑查重与排序（理由同 dish）
     KEY `idx_category_store_name` (`store_id`, `category_name`, `deleted`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '菜品分类';
@@ -114,6 +116,7 @@ CREATE TABLE IF NOT EXISTS `dish_category` (
 CREATE TABLE IF NOT EXISTS `dish` (
     `id`          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     `store_id`    BIGINT        NOT NULL COMMENT '门店标识',
+    `template_id`  BIGINT        NOT NULL DEFAULT 0 COMMENT '总部菜库模板菜品主键，0 表示门店自建',
     `category_id` BIGINT        NOT NULL COMMENT '分类主键，关联 dish_category.id',
     `dish_name`   VARCHAR(64)   NOT NULL COMMENT '菜品名称',
     `image_url`   VARCHAR(255)  NOT NULL DEFAULT '' COMMENT '菜品图片地址',
@@ -127,6 +130,7 @@ CREATE TABLE IF NOT EXISTS `dish` (
     `deleted`     TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
     PRIMARY KEY (`id`),
     KEY `idx_dish_store_category` (`store_id`, `category_id`, `deleted`),
+    KEY `idx_dish_store_template` (`store_id`, `template_id`, `deleted`),
     KEY `idx_dish_store_status` (`store_id`, `status`, `deleted`),
     -- 同店菜名唯一性由服务层事务内校验；deleted 参与索引会使「第二次软删同名」撞唯一键，
     -- 故此处只建普通索引支撑按名查重与列表排序
@@ -139,6 +143,7 @@ CREATE TABLE IF NOT EXISTS `dish` (
 CREATE TABLE IF NOT EXISTS `dish_sku` (
     `id`          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     `store_id`    BIGINT        NOT NULL COMMENT '门店标识',
+    `template_id`  BIGINT        NOT NULL DEFAULT 0 COMMENT '总部菜库模板规格主键，0 表示门店自建',
     `dish_id`     BIGINT        NOT NULL COMMENT '菜品主键，关联 dish.id',
     `sku_name`    VARCHAR(64)   NOT NULL COMMENT '规格名称，如 大份微辣',
     `price_extra` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '规格加价（元），叠加在菜品基础价上',
@@ -151,6 +156,7 @@ CREATE TABLE IF NOT EXISTS `dish_sku` (
     PRIMARY KEY (`id`),
     KEY `idx_sku_dish` (`dish_id`, `deleted`),
     KEY `idx_sku_store` (`store_id`, `deleted`),
+    KEY `idx_sku_store_template` (`store_id`, `template_id`, `deleted`),
     KEY `idx_sku_dish_sort` (`dish_id`, `deleted`, `sort_no`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '菜品规格';
 
@@ -323,3 +329,24 @@ CREATE TABLE IF NOT EXISTS `operation_log` (
     KEY `idx_log_object` (`object_type`, `object_id`),
     KEY `idx_log_user` (`user_id`, `created_at`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '操作日志';
+
+-- ---------------------------------------------------------------------------
+-- 14. order_review 订单评价（一行订单至多一条评价，结账后可评）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `order_review` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `store_id`    BIGINT       NOT NULL COMMENT '门店标识',
+    `order_id`    BIGINT       NOT NULL COMMENT '订单主键，关联 biz_order.id',
+    `order_no`    VARCHAR(32)  NOT NULL COMMENT '订单号快照',
+    `table_id`    BIGINT       NOT NULL DEFAULT 0 COMMENT '桌台主键',
+    `table_no`    VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '桌号快照',
+    `rating`      TINYINT      NOT NULL COMMENT '评分：1-5 星',
+    `content`     VARCHAR(500) NOT NULL DEFAULT '' COMMENT '评价内容',
+    `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评价时间',
+    `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_review_order` (`order_id`),
+    KEY `idx_review_store_created` (`store_id`, `created_at`),
+    KEY `idx_review_store_rating` (`store_id`, `rating`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单评价';

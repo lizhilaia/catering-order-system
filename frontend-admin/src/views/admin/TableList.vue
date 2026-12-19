@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageShell from '@/components/PageShell.vue'
+import TableQrDialog from '@/components/TableQrDialog.vue'
 import { Grid } from '@element-plus/icons-vue'
 
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -26,6 +27,11 @@ const pageSize = ref(20)
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增桌台')
 const editingId = ref<number | null>(null)
+const qrVisible = ref(false)
+const qrTable = ref<TableVO | null>(null)
+const qrStoreName = computed(
+  () => stores.value.find((store) => store.id === qrTable.value?.storeId)?.storeName ?? ''
+)
 const formRef = ref<FormInstance>()
 const form = reactive<TableSavePayload>({ tableNo: '', area: '大厅', seats: 4 })
 
@@ -85,12 +91,17 @@ async function submit() {
   if (!valid) return
 
   if (editingId.value === null) {
-    await tableApi.create(targetStoreId(), { ...form })
+    const created = await tableApi.create(targetStoreId(), { ...form })
     ElMessage.success('桌台已新增，状态为空闲')
-  } else {
-    await tableApi.update(editingId.value, { ...form })
-    ElMessage.success('桌台已修改')
+    dialogVisible.value = false
+    await loadTables()
+    // 新增成功后自动弹出二维码：新增接口已返回该桌台的 qrCode，无需再请求一次
+    qrTable.value = created
+    qrVisible.value = true
+    return
   }
+  await tableApi.update(editingId.value, { ...form })
+  ElMessage.success('桌台已修改')
   dialogVisible.value = false
   await loadTables()
 }
@@ -106,9 +117,10 @@ async function removeTable(row: TableVO) {
   await loadTables()
 }
 
-async function showQrcode(row: TableVO) {
-  const content = await tableApi.qrCode(row.id)
-  await ElMessageBox.alert(content, `桌台 ${row.tableNo} 二维码内容`, { confirmButtonText: '知道了' })
+function showQrcode(row: TableVO) {
+  // 列表里的 qrCode 由后端实时签名生成（不含时间戳，永久有效），由对话框渲染为二维码图片
+  qrTable.value = row
+  qrVisible.value = true
 }
 
 watch(activeStoreId, () => {
@@ -136,7 +148,7 @@ onMounted(async () => {
         >
         <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
         </el-select>
-        <el-button v-if="canManageTable" type="primary" @click="openCreate">新增桌台</el-button>
+        <el-button v-if="canManageTable" type="primary" data-testid="create-table-btn" @click="openCreate">新增桌台</el-button>
 
       </div>
     </template>
@@ -154,7 +166,7 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="showQrcode(row as TableVO)">二维码</el-button>
+          <el-button link type="primary" data-testid="table-qr-btn" @click="showQrcode(row as TableVO)">二维码</el-button>
           <el-button v-if="canManageTable" link type="primary" @click="openEdit(row as TableVO)">修改</el-button>
           <el-button v-if="canManageTable" link type="danger" @click="removeTable(row as TableVO)">删除</el-button>
         </template>
@@ -192,9 +204,11 @@ onMounted(async () => {
       <p class="form-hint">桌台状态由开台、下单、结账、清台写入，此处不可修改。</p>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submit">保存</el-button>
+        <el-button type="primary" data-testid="table-submit-btn" @click="submit">保存</el-button>
       </template>
     </el-dialog>
+
+    <TableQrDialog v-model="qrVisible" :table="qrTable" :store-name="qrStoreName" />
   </PageShell>
 </template>
 

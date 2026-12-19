@@ -514,15 +514,22 @@ async function phaseBrowser(ctx) {
     secondInPage.status === 400 && secondInPage.body.code === 4004
       && String(secondInPage.body.message).includes('已结账'))
 
-  // ---- 结算页：后厨出餐后 → 发起结账 → 现金结算 ----
-  await api(`/api/kds/order/${createdOrderId}/accept`, { method: 'POST', token: managerToken })
-  await api(`/api/kds/order/${createdOrderId}/ready`, { method: 'POST', token: managerToken })
+  // ---- 结算页：未出餐直接结算提示未出餐 → 后厨出餐 → 直接点「结算」（自动补做发起结账 2→3）----
   await cdpSend('Page.navigate', { url: `${ADMIN_URL}/pos/settle?tableId=${ctx.tables.I12A04.id}` })
   await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-page"]')`, 15000)
   await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-detail"]')`, 12000)
-  await clickButton('pos-checkout-btn')
-  await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-notice"]')`, 10000)
-  browserLog(`发起结账：${await evaluate(`document.querySelector('[data-testid="pos-settle-notice"]').textContent.trim()`)}`)
+  const checkoutBtnCount = await evaluate(`document.querySelectorAll('[data-testid="pos-checkout-btn"]').length`)
+  check('「发起结账」按钮已隐藏（结算自动补做 2→3）', `count=${checkoutBtnCount}`, checkoutBtnCount === 0)
+  await clickButton('pos-settle-submit')
+  await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-error"]')`, 10000)
+  const notReadyMsg = await evaluate(`document.querySelector('[data-testid="pos-settle-error"]').textContent.trim()`)
+  browserLog(`未出餐直接结算提示：${notReadyMsg}`)
+  check('未全部出餐点击结算提示未出餐', notReadyMsg, notReadyMsg.includes('未出餐'))
+  await api(`/api/kds/order/${createdOrderId}/accept`, { method: 'POST', token: managerToken })
+  await api(`/api/kds/order/${createdOrderId}/ready`, { method: 'POST', token: managerToken })
+  await cdpSend('Page.reload')
+  await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-page"]')`, 15000)
+  await waitForExpression(`!!document.querySelector('[data-testid="pos-settle-detail"]')`, 12000)
   await sleep(500)
   const settleLayout = await evaluate(`(() => {
     const submit = document.querySelector('[data-testid="pos-settle-submit"]')?.getBoundingClientRect()

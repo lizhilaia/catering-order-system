@@ -59,6 +59,18 @@
         <view class="remark">{{ order.remark }}</view>
       </view>
 
+      <view v-if="isSettled" class="panel" data-testid="review-panel">
+        <view class="panel-title">用餐评价</view>
+        <template v-if="review && review.reviewed">
+          <view class="review-stars">{{ starsOf(review.rating) }} {{ review.rating }} 星</view>
+          <view v-if="review.content" class="remark">{{ review.content }}</view>
+        </template>
+        <template v-else>
+          <view class="review-hint">本单尚未评价，欢迎为本次用餐打分</view>
+          <button class="review-btn" data-testid="go-review-btn" @tap="goReview">去评价</button>
+        </template>
+      </view>
+
       <view class="tip">
         {{ isTerminal ? '状态已终结，不再轮询' : polling ? '每 5 秒自动刷新' : '正在加载…' }}
       </view>
@@ -71,8 +83,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onHide, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
-import { fetchOrder, type CustomerOrderDetail } from '../../api/customer'
-import { isTerminalStatus, statusTone } from '../../constants/orderStatus'
+import {
+  fetchOrder,
+  fetchReviewStatus,
+  type CustomerOrderDetail,
+  type CustomerReviewStatus
+} from '../../api/customer'
+import { ORDER_STATUS, isTerminalStatus, statusTone } from '../../constants/orderStatus'
 
 /** 轮询间隔。I-08 换成 WebSocket 推送后这条连同定时器一起撤掉。 */
 const POLL_INTERVAL = 5000
@@ -81,9 +98,11 @@ const orderNo = ref('')
 const order = ref<CustomerOrderDetail | null>(null)
 const errorMessage = ref('')
 const polling = ref(false)
+const review = ref<CustomerReviewStatus | null>(null)
 let timer: ReturnType<typeof setInterval> | null = null
 
 const isTerminal = computed(() => isTerminalStatus(order.value?.status))
+const isSettled = computed(() => order.value?.status === ORDER_STATUS.SETTLED)
 
 /**
  * 时间轴只看接口给的时间戳：有值即已完成，null 就是尚未到达。
@@ -130,12 +149,36 @@ async function load(silent = false) {
     if (isTerminalStatus(order.value.status)) {
       stopPolling()
     }
+    if (order.value.status === ORDER_STATUS.SETTLED) {
+      void loadReview()
+    } else {
+      review.value = null
+    }
   } catch (e) {
     const message = (e as { message?: string }).message || '查询失败，请下拉刷新'
     // 订单不存在与令牌失效重换失败都是终局错误，继续轮询只会反复报错
     errorMessage.value = message
     stopPolling()
   }
+}
+
+/** 结账后加载评价状态；失败不影响订单进度展示（只把按钮留在「去评价」）。 */
+async function loadReview() {
+  try {
+    review.value = await fetchReviewStatus(orderNo.value)
+  } catch (e) {
+    review.value = null
+  }
+}
+
+function goReview() {
+  if (!orderNo.value) return
+  uni.navigateTo({ url: '/pages/review/review?orderNo=' + encodeURIComponent(orderNo.value) })
+}
+
+function starsOf(value: number | null | undefined): string {
+  const count = Math.max(0, Math.min(5, Number(value) || 0))
+  return '★'.repeat(count)
 }
 
 function startPolling() {
@@ -332,6 +375,25 @@ function backToMenu() {
 .remark {
   font-size: 26rpx;
   color: #666666;
+}
+.review-stars {
+  font-size: 34rpx;
+  color: #ff6b35;
+  margin-bottom: 12rpx;
+}
+.review-hint {
+  font-size: 26rpx;
+  color: #999999;
+  margin-bottom: 20rpx;
+}
+.review-btn {
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  border-radius: 40rpx;
+  background: #ff6b35;
+  color: #ffffff;
+  border: none;
 }
 .tip {
   margin: 0 24rpx;

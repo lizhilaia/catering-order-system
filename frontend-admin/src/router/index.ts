@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { menusFor } from './menus'
+import { menuCatalog, menusFor } from './menus'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -31,6 +31,12 @@ const routes: RouteRecordRaw[] = [
     name: 'ReportHome',
     component: () => import('@/views/admin/ReportHome.vue'),
     meta: { title: '统计报表' }
+  },
+  {
+    path: '/admin/reviews',
+    name: 'ReviewList',
+    component: () => import('@/views/admin/ReviewList.vue'),
+    meta: { title: '评价管理' }
   },
   {
     path: '/admin/stores',
@@ -119,6 +125,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '后厨看板' }
   },
   {
+    // 后厨制作单打印页：路径仍在 /kds 前缀下，沿用看板菜单高亮与路由守卫
+    path: '/kds/ticket/:orderId(\\d+)',
+    name: 'KdsTicketPrint',
+    component: () => import('@/views/kds/KdsTicketPrint.vue'),
+    meta: { title: '后厨看板 · 制作单' }
+  },
+  {
     path: '/403',
     name: 'Forbidden',
     component: () => import('@/views/ForbiddenView.vue'),
@@ -156,7 +169,14 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
 
-  const allowed = menusFor(userStore.user).some((menu) => to.path.startsWith(menu.path))
+  // 取最长匹配的菜单项再判断可见性：否则 /admin/tables、/admin/reviews 这类隐藏项
+  // 会被前缀 /admin 误判为可访问（hiddenForRoles 只从 menusFor 移除，不会删路由）。
+  const accessible = menusFor(userStore.user)
+  const matchedMenuPath = menuCatalog
+    .map((menu) => menu.path)
+    .filter((path) => to.path === path || to.path.startsWith(`${path}/`))
+    .sort((a, b) => b.length - a.length)[0]
+  const allowed = matchedMenuPath !== undefined && accessible.some((menu) => menu.path === matchedMenuPath)
   if (!allowed) {
     return { path: '/403' }
   }

@@ -153,7 +153,9 @@ public class PosOrderController {
 
     // ------------------------------------------------------------------ 结账 / 结算
 
-    @Operation(summary = "发起结账", description = "桌台 2→3；前置：该桌所有未结账订单都已出餐（2）。持桌台行锁后判定。")
+    @Operation(summary = "发起结账（兼容保留）",
+            description = "桌台 2→3；前置：该桌所有未结账订单都已出餐（2）。持桌台行锁后判定。"
+                    + "管理端已隐藏此按钮，点击结算时后端会在同一事务内自动补做；接口保留供联调/自动化使用。")
     @PostMapping("/order/checkout")
     @RequirePermission(PermissionCode.ORDER_SETTLE_CODE)
     public Result<PosTableOrdersVO> checkout(@Valid @RequestBody PosCheckoutRequest body, HttpServletRequest request) {
@@ -161,7 +163,9 @@ public class PosOrderController {
         return Result.success(posOrderService.checkout(UserContext.require(), body));
     }
 
-    @Operation(summary = "结算", description = "订单必须 2、桌台必须 3；现金/银行卡即时支付，微信/支付宝生成待支付模拟单。"
+    @Operation(summary = "结算", description = "订单必须 2；桌台允许 2 已下单或 3 待结账（其他 4002）。"
+            + "桌台为 2 时在同一事务内自动补做发起结账（2→3）；该桌仍有未出餐订单时 4002"
+            + "「仍有 N 张订单未出餐，不允许结算」。现金/银行卡即时支付，微信/支付宝生成待支付模拟单。"
             + "金额与优惠服务端重算，discount/pay/payment.amount 同源。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "结算成功（模拟支付时为待支付单）"),

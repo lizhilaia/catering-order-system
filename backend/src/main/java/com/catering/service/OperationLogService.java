@@ -30,6 +30,8 @@ public class OperationLogService {
     public static final String OBJECT_TABLE = "dining_table";
     /** 班次对象（I-14 开班/交班/打印交班报表）。 */
     public static final String OBJECT_SHIFT = "shift_record";
+    /** 评价对象。 */
+    public static final String OBJECT_REVIEW = "order_review";
 
     private final OperationLogMapper logMapper;
 
@@ -51,6 +53,15 @@ public class OperationLogService {
      */
     public void recordGuest(Long storeId, String action, String objectType, Long objectId, String detail) {
         write(storeId == null ? 0L : storeId, 0L, "扫码顾客", action, objectType, objectId, detail);
+    }
+
+    /**
+     * 系统回调类操作（如模拟支付回调）：没有员工令牌，userId 固定 0，username 记系统动作标识，便于与人工操作区分。
+     */
+    public void recordSystem(Long storeId, String actor, String action, String objectType, Long objectId,
+                             String detail) {
+        write(storeId == null ? 0L : storeId, 0L, actor == null ? "系统" : actor, action, objectType, objectId,
+                detail);
     }
 
     private void write(Long storeId, Long userId, String username, String action, String objectType,

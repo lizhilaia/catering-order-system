@@ -35,6 +35,8 @@
 | `table:manage` | 桌台维护 | admin | MANAGER | 店长管本店桌台，总部管全部；含二维码（I-03） |
 | `dish:view` | 菜品查看 | admin | CASHIER | 菜品/分类/SKU 只读；I-12 开单加菜须能读，故最小角色为 CASHIER（I-04） |
 | `dish:manage` | 菜品与规格维护 | admin | MANAGER | 分类、菜品、SKU、库存、图片上传（I-04） |
+| `dish:template` | 总部菜库模板 | admin | HQ_ADMIN | 总部菜库（storeId=0）模板下发到门店（I-21，仅 HQ_ADMIN） |
+| `review:view` | 评价管理 | admin | MANAGER | 查看本店/指定门店订单评价（I-21；总部后台菜单隐藏该项，收银员不可见） |
 | `account:manage` | 员工账号维护 | admin | MANAGER | 含禁用与重置密码 |
 | `report:view` | 统计报表 | admin | MANAGER | 总部跨店、店长本店（I-15） |
 | `order:view` | 订单查询 | admin | CASHIER | 后台订单列表与导出（I-07） |
@@ -50,7 +52,7 @@
 | 角色 | 授权权限码 |
 | --- | --- |
 | `HQ_ADMIN` | `admin:*` |
-| `MANAGER` | `store:view,table:manage,dish:view,dish:manage,report:view,order:view,refund:audit,kds:view` |
+| `MANAGER` | `store:view,table:manage,dish:view,dish:manage,report:view,order:view,refund:audit,kds:view,review:view` |
 | `CASHIER` | `order:view,table:open,order:create,order:settle,refund:apply,dish:view` |
 
 > 注意：`store:manage` 的最小角色是 `HQ_ADMIN`，因此 MANAGER 默认授权里**不含** `store:manage`。

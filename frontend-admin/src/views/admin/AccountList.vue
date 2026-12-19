@@ -16,25 +16,33 @@ import {
   type AccountUpdatePayload,
   type AccountVO
 } from '@/api/account'
-import { ALL_ROLES, ASSIGNABLE_ROLES, ACCOUNT_STATUS, ROLES } from '@/constants/roles'
+import { ALL_ROLES, ASSIGNABLE_ROLES, ACCOUNT_STATUS, ROLES, roleLabelOf } from '@/constants/roles'
 import { PERMISSIONS } from '@/auth/perms'
 import { useUserStore } from '@/stores/user'
 
 /**
  * 员工账号管理（M-02，任务书 3.4 A-06）。
  *
- * 门店口径与菜品/订单一致：总部必须选门店（下拉里额外给「总部账号」= storeId 0，
- * 用来查看唯一的总部管理员账号），店长隐藏选择器、由令牌决定。
+ * 严格分层：总部管理员只管理店长账号（可查看所选门店全部账号，收银员等员工行只读）；
+ * 店长只查看和管理本店收银员等员工账号（列表不出现店长/总部账号），不可越级或跨店。
+ * 门店口径：总部必须选门店（下拉额外给「总部账号」= storeId 0 只读），店长隐藏选择器、由令牌决定。
  *
- * 自己那一行：停用按钮禁用（服务端也会 403，前端只是不给点），改名与手机号仍可改。
+ * 操作列按 `canOperate(row)` 显示：不可管理的行不展示编辑/重置/停用按钮，只标只读原因。
  */
 const userStore = useUserStore()
 const canSwitchStore = computed(() => userStore.isHq)
 const canManage = computed(() => userStore.can(PERMISSIONS.ACCOUNT_MANAGE))
-/** 店长只能分配收银员；总部两项都能选。 */
+/** 严格分层：总部只能分配店长，店长只能分配本店收银员等员工账号。 */
 const roleOptions = computed(() =>
-  userStore.isHq ? ASSIGNABLE_ROLES : ASSIGNABLE_ROLES.filter((role) => role.value === ROLES.CASHIER)
+  userStore.isHq
+    ? ASSIGNABLE_ROLES.filter((role) => role.value === ROLES.MANAGER)
+    : ASSIGNABLE_ROLES.filter((role) => role.value === ROLES.CASHIER)
 )
+/** 角色筛选：店长只能筛本店员工角色（CASHIER）；总部可看全部角色。 */
+const filterRoleOptions = computed(() =>
+  userStore.isHq ? ALL_ROLES : ALL_ROLES.filter((role) => role.value === ROLES.CASHIER)
+)
+const createLabel = computed(() => (userStore.isHq ? '新增店长' : '新增收银员'))
 
 const loading = ref(false)
 const stores = ref<StoreVO[]>([])
@@ -46,6 +54,10 @@ const rows = ref<AccountVO[]>([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(ACCOUNT_PAGE_SIZE)
+/** 总部选中「总部账号」(storeId=0) 时只读查看，不可新增；门店选择后才能新增店长。 */
+const canCreate = computed(
+  () => canManage.value && !(canSwitchStore.value && activeStoreId.value === 0)
+)
 
 const drawerVisible = ref(false)
 const drawerTitle = ref('新增员工账号')
@@ -67,6 +79,18 @@ const resettingBusy = ref(false)
 
 const isCreating = computed(() => editingId.value === null)
 const isSelf = (row: AccountVO) => row.id === userStore.user?.id
+/** 严格分层：总部只操作店长行；店长只操作本店收银员等员工行；本人行与总部账号只读。 */
+const canOperate = (row: AccountVO) => {
+  if (!canManage.value || isSelf(row)) return false
+  if (userStore.isHq) return row.roleCode === ROLES.MANAGER
+  return row.roleCode === ROLES.CASHIER && row.storeId === userStore.user?.storeId
+}
+const readonlyHint = (row: AccountVO) => {
+  if (isSelf(row)) return '本人账号只读'
+  if (row.roleCode === ROLES.HQ_ADMIN) return '总部账号只读'
+  if (userStore.isHq) return '由门店店长管理'
+  return '只读'
+}
 
 const formRules = computed<FormRules>(() => ({
   username: [
@@ -133,7 +157,7 @@ function resetFilter() {
 
 function openCreate() {
   editingId.value = null
-  drawerTitle.value = '新增员工账号'
+  drawerTitle.value = createLabel.value
   form.username = ''
   form.password = ''
   form.realName = ''
@@ -144,7 +168,7 @@ function openCreate() {
 
 function openEdit(row: AccountVO) {
   editingId.value = row.id
-  drawerTitle.value = `编辑账号 ${row.username}`
+  drawerTitle.value = `编辑${roleLabelOf(row.roleCode)} ${row.username}`
   form.username = row.username
   form.password = ''
   form.realName = row.realName
@@ -241,10 +265,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell title="员工账号" subtitle="总部与门店账号、角色与启停" :icon="User">
+  <PageShell title="员工账号" subtitle="总部管理店长，店长管理本店收银员等员工账号（不可越级或跨店）" :icon="User">
     <template #actions>
-      <el-button v-if="canManage" type="primary" data-testid="create-btn" @click="openCreate">
-      新增账号
+      <el-button v-if="canCreate" type="primary" data-testid="create-btn" @click="openCreate">
+        {{ createLabel }}
       </el-button>
     </template>
 
@@ -276,7 +300,7 @@ onMounted(async () => {
         data-testid="role-filter"
         @change="search"
       >
-        <el-option v-for="role in ALL_ROLES" :key="role.value" :label="role.label" :value="role.value" />
+        <el-option v-for="role in filterRoleOptions" :key="role.value" :label="role.label" :value="role.value" />
       </el-select>
       <el-select
         v-model="statusFilter"
@@ -315,32 +339,35 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column v-if="canManage" label="操作" min-width="230" fixed="right">
           <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              :data-testid="`edit-${row.username}`"
-              @click="openEdit(row as AccountVO)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              link
-              type="warning"
-              :data-testid="`reset-${row.username}`"
-              :disabled="isSelf(row as AccountVO)"
-              @click="openReset(row as AccountVO)"
-            >
-              重置密码
-            </el-button>
-            <el-button
-              link
-              :type="row.status === ACCOUNT_STATUS.ENABLED ? 'danger' : 'success'"
-              :data-testid="`toggle-${row.username}`"
-              :disabled="isSelf(row as AccountVO)"
-              @click="toggle(row as AccountVO)"
-            >
-              {{ row.status === ACCOUNT_STATUS.ENABLED ? '停用' : '启用' }}
-            </el-button>
+            <template v-if="canOperate(row as AccountVO)">
+              <el-button
+                link
+                type="primary"
+                :data-testid="`edit-${row.username}`"
+                @click="openEdit(row as AccountVO)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                link
+                type="warning"
+                :data-testid="`reset-${row.username}`"
+                @click="openReset(row as AccountVO)"
+              >
+                重置密码
+              </el-button>
+              <el-button
+                link
+                :type="row.status === ACCOUNT_STATUS.ENABLED ? 'danger' : 'success'"
+                :data-testid="`toggle-${row.username}`"
+                @click="toggle(row as AccountVO)"
+              >
+                {{ row.status === ACCOUNT_STATUS.ENABLED ? '停用' : '启用' }}
+              </el-button>
+            </template>
+            <span v-else class="readonly-hint" :data-testid="`readonly-${row.username}`">
+              {{ readonlyHint(row as AccountVO) }}
+            </span>
           </template>
         </el-table-column>
       </el-table>
@@ -382,7 +409,7 @@ onMounted(async () => {
           <el-input v-model="form.phone" placeholder="选填" data-testid="form-phone" />
         </el-form-item>
         <el-form-item label="角色" prop="roleCode">
-          <el-select v-model="form.roleCode" data-testid="form-role">
+          <el-select v-model="form.roleCode" :disabled="!isCreating" data-testid="form-role">
             <el-option v-for="role in roleOptions" :key="role.value" :label="role.label" :value="role.value" />
           </el-select>
         </el-form-item>
@@ -440,6 +467,11 @@ onMounted(async () => {
 .pager {
   margin-top: 14px;
   justify-content: flex-end;
+}
+
+.readonly-hint {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .reset-target {

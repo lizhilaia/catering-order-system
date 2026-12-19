@@ -10,7 +10,8 @@ import { ROLE_CODES } from '@/auth/perms'
 /**
  * POS 结账 / 结算页（I-12，任务书 P-06、4.5、7.3）。
  *
- * 流程：发起结账（桌台 2→3）→ 选订单 → 选支付方式与优惠 → 结算。
+ * 流程：选订单 → 选支付方式与优惠 → 结算。桌台仍为 2（已下单）时后端在同一事务内自动补做
+ * 发起结账（2→3）；该桌仍有订单未出餐时提示「仍有 N 张订单未出餐，不允许结算」。
  * 现金/银行卡即时完成；微信/支付宝生成<b>模拟支付单</b>，展示 MOCKPAY 标识并轮询，
  * 「演示：触发支付成功」按钮在 UI 上明确标注模拟，不接任何真实支付通道。
  *
@@ -46,7 +47,14 @@ const orders = computed(() => {
 
 const selected = computed(() => orders.value.find((order) => order.id === selectedId.value) ?? null)
 const detail = computed(() => (store.order && store.order.id === selectedId.value ? store.order : null))
-const canSettle = computed(() => selected.value?.status === ORDER_STATUS.READY)
+/**
+ * 选中未结账订单即可点「结算」：桌台是否已发起结账由后端自动补做；
+ * 订单未出餐（待接单/制作中）时也允许点击，由后端返回「未出餐」等明确提示，而不是把按钮置灰。
+ */
+const canSettle = computed(() => {
+  const status = selected.value?.status
+  return status === ORDER_STATUS.PENDING || status === ORDER_STATUS.COOKING || status === ORDER_STATUS.READY
+})
 
 /**
  * 单品赠送仅店长及以上：后端 PosDiscountPolicy.giftAllowed 的口径是 roleCode != CASHIER，
@@ -112,13 +120,6 @@ async function refreshTable(): Promise<void> {
   }
 }
 
-async function checkout(): Promise<void> {
-  notice.value = ''
-  const result = await store.checkout(tableId.value)
-  if (result) {
-    notice.value = `已发起结账：桌台 ${result.tableNo} → ${result.tableStatusLabel}，应收合计 ¥${money(result.unpaidTotal)}`
-  }
-}
 
 async function settle(): Promise<void> {
   if (!selected.value) {
@@ -213,13 +214,10 @@ onUnmounted(() => {
     <div class="body">
       <main class="left">
         <div class="toolbar">
-          <el-button class="checkout" type="warning" size="large" :loading="store.busy"
-                     data-testid="pos-checkout-btn" @click="checkout">
-            发起结账（桌台 2→3）
-          </el-button>
           <el-input v-model="keyword" class="search" size="large" clearable
                     placeholder="扫码枪/键盘输入订单号或桌号" data-testid="pos-settle-search" />
           <span class="counts">未结账 {{ orders.length }} 单</span>
+          <span class="toolbar-hint" data-testid="pos-settle-hint">点击右侧「结算」自动发起结账；未全部出餐时会提示未出餐</span>
         </div>
 
         <ul class="orders" data-testid="pos-settle-orders">
@@ -301,8 +299,7 @@ onUnmounted(() => {
             {{ store.payment.mockContent }}
           </p>
           <p class="hint">
-            项目未接入任何真实支付通道，也不生成可扫码图片：上方内容是模拟支付单标识
-            （与 I-03 桌台二维码只展示内容文本一致）。
+            项目未接入任何真实支付通道，也不生成可扫码图片：上方内容是模拟支付单标识。
           </p>
           <p class="pay-status" data-testid="pos-pay-status">
             状态：{{ store.payment.statusLabel }} · ¥{{ money(store.payment.amount) }}
@@ -359,8 +356,7 @@ onUnmounted(() => {
   font-size: 14px;
 }
 
-.back,
-.checkout {
+.back {
   min-height: 48px;
 }
 
@@ -411,6 +407,12 @@ onUnmounted(() => {
 
 .counts {
   color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.toolbar-hint {
+  margin-left: auto;
+  color: var(--el-text-color-placeholder);
   font-size: 13px;
 }
 
