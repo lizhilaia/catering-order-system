@@ -175,4 +175,50 @@ public interface ReportMapper {
     /** 单店信息（下钻与店长本店取名称）；软删门店视为不存在 → 上层 404。 */
     @Select("SELECT id, store_name FROM store WHERE id = #{id} AND deleted = 0")
     Map<String, Object> store(@Param("id") Long id);
+
+    /**
+     * 销量预测日聚合（订单，I-23）：统计订单集 S 按结账日 {@code DATE(settled_at)} 分组，
+     * 只返回有数据的日子，缺数据日由服务层按 0 补齐；口径与 {@link #summary} 一致。
+     */
+    @Select("""
+            <script>
+            SELECT DATE(o.settled_at) AS d,
+                   COUNT(*) AS cnt,
+                   COALESCE(SUM(o.pay_amount), 0) AS gross
+            FROM biz_order o
+            WHERE o.deleted = 0
+              AND o.status IN (3, 5)
+              AND o.settled_at &gt;= #{from}
+              AND o.settled_at &lt; #{to}
+              <if test="storeId != null">AND o.store_id = #{storeId}</if>
+            GROUP BY DATE(o.settled_at)
+            </script>
+            """)
+    List<Map<String, Object>> dailyOrders(@Param("storeId") Long storeId,
+                                          @Param("from") LocalDateTime from,
+                                          @Param("to") LocalDateTime to);
+
+    /**
+     * 销量预测日聚合（已通过退款，I-23）：按订单归属期（{@code settled_at} 所在日）归集，
+     * 与 {@link #refunds} 的 {@code audit_status=1} 口径一致。
+     */
+    @Select("""
+            <script>
+            SELECT DATE(o.settled_at) AS d,
+                   COALESCE(SUM(r.amount), 0) AS refund_amt
+            FROM refund_record r
+            JOIN biz_order o ON o.id = r.order_id
+            WHERE r.deleted = 0
+              AND r.audit_status = 1
+              AND o.deleted = 0
+              AND o.status IN (3, 5)
+              AND o.settled_at &gt;= #{from}
+              AND o.settled_at &lt; #{to}
+              <if test="storeId != null">AND o.store_id = #{storeId}</if>
+            GROUP BY DATE(o.settled_at)
+            </script>
+            """)
+    List<Map<String, Object>> dailyRefunds(@Param("storeId") Long storeId,
+                                           @Param("from") LocalDateTime from,
+                                           @Param("to") LocalDateTime to);
 }

@@ -126,6 +126,16 @@ export interface PosSettlePayload {
   discountRate?: number
   giftItemIds?: number[]
   roundOff?: boolean
+  /** 会员储值（I-24）：method=5 必填，其余方式忽略 */
+  memberId?: number
+}
+
+/** 收银台选会员（I-24）：仅本店启用会员，最多 10 条 */
+export interface PosMemberLookup {
+  id: number
+  name: string
+  phone: string
+  balance: number
 }
 
 /** 小票明细行（已退不出现）。 */
@@ -189,6 +199,8 @@ export const posOrderApi = {
     http.post<never, PosSettleResult>(`/pos/order/${orderId}/settle`, payload),
   payment: (payNo: string) => http.get<never, PosPayment>(`/pos/pay/${payNo}`),
   mockSuccess: (payNo: string) => http.post<never, PosPayment>(`/pos/pay/${payNo}/mock-success`),
+  lookupMember: (keyword: string) =>
+    http.get<never, PosMemberLookup[]>('/pos/member/lookup', { params: { keyword } }),
   receipt: (orderId: number) => http.get<never, PosReceipt>(`/pos/order/${orderId}/receipt`),
   logReceipt: (orderId: number, result: string) =>
     http.post<never, PosReceiptLog>(`/pos/order/${orderId}/receipt/log`, { result }),

@@ -103,13 +103,15 @@ cd sql
 mysql -uroot -p < reset_dev.sql
 ```
 
-**仅限开发库 `catering_order_dev`。** 该脚本会建库（若不存在）、DROP 本库全部十五张表后重建并写入演示数据；内部依次 `SOURCE schema.sql` / `SOURCE init_data.sql` / `SOURCE demo_data.sql`，因此需在 `sql/` 目录下执行。执行后开发库为「基础演示 + 演示增强」：2 门店 / 6 账号 / 10 桌台 / 11 分类 / 32 菜品 / 35 规格 / 22 订单 / 12 评价 / 2 退款 / 4 已交班记录，日期相对执行日生成（今天及近 6 天）。清理前后的表行数、逻辑校验与 40 项 API 实测见 `docs/evidence/demo-data-cleanup.txt`。
+**仅限开发库 `catering_order_dev`。** 该脚本会建库（若不存在）、DROP 本库全部十七张表后重建并写入演示数据；内部依次 `SOURCE schema.sql` / `SOURCE init_data.sql` / `SOURCE demo_data.sql`，因此需在 `sql/` 目录下执行。执行后开发库为「基础演示 + 演示增强」：2 门店 / 6 账号 / 10 桌台 / 11 分类 / 32 菜品 / 35 规格 / 22 订单 / 12 评价 / 2 退款 / 4 已交班记录，日期相对执行日生成（今天及近 6 天）。清理前后的表行数、逻辑校验与 40 项 API 实测见 `docs/evidence/demo-data-cleanup.txt`。
 
-### 3.3 数据表清单（15 张）
+### 3.3 数据表清单（17 张）
 
-`sys_role`、`store`、`sys_user`、`dining_table`、`dish_category`、`dish`、`dish_sku`、`biz_order`、`order_item`、`payment_record`、`refund_record`、`refund_item`、`shift_record`、`operation_log`、`order_review`
+`sys_role`、`store`、`sys_user`、`dining_table`、`dish_category`、`dish`、`dish_sku`、`biz_order`、`order_item`、`payment_record`、`refund_record`、`refund_item`、`shift_record`、`operation_log`、`order_review`、`member`、`member_transaction`
 
 > I-21 起：`order_review` 为新增的第 15 张表（一单至多一条评价）；`dish_category` / `dish` / `dish_sku` 各新增 `template_id` 列（总部菜库模板主键，0 表示门店自建）。开发库与测试库已同步执行迁移，`sql/schema.sql` 与 `sql/reset_dev.sql` 已更新。
+
+> I-24 起：`member`（会员）与 `member_transaction`（会员余额流水）为第 16、17 张表；会员按门店隔离（`uk_member_store_phone(store_id, phone)`，手机号仅店内唯一、两店可同号），不提供删除接口只停用；`payment_record.method` 新增 `5 会员储值`（列定义不变，仅注释追加）；`init_data.sql` 的 MANAGER 授权展示串追加 `member:view,member:manage`。`demo_data.sql` **不预置会员**（演示现场开卡或由 `i24-member-check.mjs` 自建自清）；建表与核对见 `docs/evidence/i24-ddl.txt`。
 
 所有业务表均含 `store_id`、`created_at`、`updated_at`、`deleted`；金额字段统一 `decimal(10,2)`；不使用物理外键。
 
@@ -124,13 +126,13 @@ I-04 起两店都有独立菜单：S001 有 3 个分类（热菜/凉菜/主食�
 | admin | Admin@123 | 总部管理员（HQ_ADMIN） | 总部（store_id=0） | 可跨门店 |
 | manager01 | Store@123 | 店长（MANAGER） | 一号店 S001 | 只能访问本店数据 |
 | cashier01 | Cashier@123 | 收银员（CASHIER） | 一号店 S001 | 仅收银相关权限 |
-| manager02 | Store@123 | 店长（MANAGER） | 二号店 S002 | 二号店店长（由 `demo_data.sql` 写入，仅开发库演示） |
-| cashier02 | Cashier@123 | 收银员（CASHIER） | 二号店 S002 | 二号店收银员（由 `demo_data.sql` 写入，仅开发库演示） |
+| manager02 | Store@123 | 店长（MANAGER） | 二号店 S002 | 二号店店长（由 `demo_data.sql` / `reset_dev.sql` 写入，**仅开发库演示数据**；`init_data.sql` 与测试库没有） |
+| cashier02 | Cashier@123 | 收银员（CASHIER） | 二号店 S002 | 二号店收银员（由 `demo_data.sql` / `reset_dev.sql` 写入，**仅开发库演示数据**；`init_data.sql` 与测试库没有） |
 | manager_off | Store@123 | 店长（MANAGER） | 一号店 S001 | **已停用**，登录返回 4005 |
 
 口令以 BCrypt 加盐哈希存储，接口永不返回 `password`。
 
-> 登录页 `/login` 底部提供「演示账号 · 点击一键填入」：总部管理员 `admin`、店长 `manager01`、收银员 `cashier01` 三个按钮，点击后把对应用户名与口令直接写入表单（不自动提交），仅用于演示，公网部署前应移除该区块并更换全部口令。实测见 `docs/evidence/login-demo-fill.txt`（7 项）。登录页视觉升级（暖橙品牌卡、玻璃特性行、三列演示角色卡片）的桌面/移动端实测与截图见 `docs/evidence/login-ui-redesign.txt`（13 项）与 `docs/evidence/shots-login/login-1440.png`、`login-375.png`。
+> 登录页 `/login` 底部提供「演示账号 · 点击一键填入」：4 张角色卡片（总部管理员 `admin`、店长 `manager01`、收银员 `cashier01`、二号店店长 `manager02`），桌面 2×2 等宽、≤520px 单列；点击即把对应用户名与口令写入表单（不自动提交），仅用于演示，公网部署前应移除该区块并更换全部口令。实测见 `docs/evidence/login-demo-fill.txt`（10 项）。登录页视觉升级（暖橙品牌卡、玻璃特性行、演示角色卡片）的桌面/移动端实测与截图见 `docs/evidence/login-ui-redesign.txt`（15 项）与 `docs/evidence/shots-login/login-1440.png`、`login-375.png`。
 
 ### 3.5 订单号规则
 
@@ -447,6 +449,8 @@ I-05 的 `POST /api/customer/guest-token`（白名单、已登记）校验 `sig`
 | `dish:manage` | 菜品与规格维护 | admin | MANAGER |
 | `dish:template` | 总部菜库模板 | admin | HQ_ADMIN |
 | `review:view` | 评价管理 | admin | MANAGER |
+| `member:view` | 会员查看 | admin | MANAGER |
+| `member:manage` | 会员维护 | admin | MANAGER |
 | `account:manage` | 员工账号维护 | admin | MANAGER |
 | `report:view` | 统计报表 | admin | MANAGER |
 | `order:view` | 订单查询 | admin | CASHIER |
@@ -476,6 +480,10 @@ I-05 的 `POST /api/customer/guest-token`（白名单、已登记）校验 `sig`
 - 三种角色实测（`docs/evidence/m02-account.md` 4.1 节）：与"只看权限串"的旧规则相比，
   **只有店长多出「员工账号」一项**，总部（9 项）与收银员（4 项）零增量；
 - 前端只是展示控制，服务端仍按 `@RequirePermission` 独立判定：前端藏起来的按钮，后端一样会拒。
+
+- **会员管理菜单（I-24）**：`/admin/members`「会员管理」权限 `[admin:*, member:view]`（最小角色 MANAGER），收银员不可见（与 I-22 收银菜单收口一致）；总部与店长可见。
+
+- **菜单可见性 ≠ 接口权限（I-22）**：自 I-22 起「分类管理」「菜品管理」菜单权限由 `dish:view` 改为 `dish:manage`（最小角色 MANAGER），`CASHIER` 侧栏不再出现这两项；但后端 `dish:view` 仍对 `CASHIER` 开放（POS 开单读菜品接口需要），`cashier01` 令牌调 `GET /api/admin/dishes`、`GET /api/admin/dish-categories` 仍返回 200。菜单收口只在前端菜单层，`PermissionCode` / `perms.ts` / `permissions.md` 与后端判权均未改；收银员直达 `/admin/dishes`、`/admin/dish-categories` 由路由守卫落 `/403`。
 
 ### 7.9 菜品与分类接口（I-04）
 
@@ -1256,6 +1264,7 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
   （后端无 zxing/qrcode，`/qr-code` 返回内容字符串；前端 `qrcode` 依赖仅用于桌台二维码）。
   因此本轮同样只展示 `MOCKPAY:<payNo>` 文本，不生成可扫码图片、不含任何真实支付链接；
   I-16 素材盘点时再决定是否补渲染（需新增依赖，需单独批准）。
+- **会员储值（I-24）**：`method=5` 为即时支付，结算同事务扣减会员余额后直接落 `payment_record(status=1)`，**不走模拟支付单与回调 mock**（`PaymentMethod.MEMBER_BALANCE.isImmediate()=true`）；仅支持整单余额支付，不支持组合支付。
 
 #### 7.20.6 库存口径 A 的落地（已裁决）
 
@@ -1470,7 +1479,7 @@ doc1 4.6 的「可选云打印服务」在本项目中不选；该表要求「�
 
 - 开班：锁 `sys_user` 行后查再插，保证同一收银员同时只有一个进行中班次（`shift_record` 无该维度唯一键）。
 - 窗口 `[start_time, 交班时刻]`：
-  - `cash_amount` = 窗口内已支付且 method=3；`online_amount` = method ∈ {1,2,4}；
+  - `cash_amount` = 窗口内已支付且 method=3；`online_amount` = method ∈ {1,2,4}；**method=5（会员储值，I-24）既不计现金也不计线上**（储值消费是预收款消耗，不产生当班现金流），但仍计入 `order_count`；`methods[]` 随 `PaymentMethod` 枚举自动多出「会员储值」行；
   - `refund_amount` = 窗口内已通过退款按 `audit_at` 归集（跨班退款落退款发生的班次）；
   - `discount_amount` = 窗口内订单（`settled_at` 落窗）的优惠合计（I-14 新增列）；
   - `order_count` = 窗口内已支付记录的 distinct 订单数。
@@ -1514,7 +1523,7 @@ Redis 偏低、最多短暂假售罄，**不会超卖**；DB 以 `dish_sku.stock
 
 对应任务书 3.4 A-08、4.3、6.2 legacy `/api/admin/report/summary`、7.3、10.2、10.3 第 6 步；提示词包 §2.15。
 本轮实现营业汇总、订单量、菜品销量排行（销量/金额双口径）、时段分布、内联 SVG 图表与门店切换（总部跨店汇总 + 单店下钻）。
-预测、会员分析、报表导出图片、财务对账、任何第三方接口均不做。
+会员分析、报表导出图片、财务对账、任何第三方接口均不做；销量预测由 **I-23 新增**（`GET /api/admin/report/forecast`，见 7.26）。
 
 #### 7.23.1 接口与权限
 
@@ -1599,7 +1608,7 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 - **索引**：`settled_at` / `paid_at` / `audit_at` 均无索引，报表按时间过滤走现有 `(store_id, created_at)` 组合；
   dev 体量（今日 6 单、全库 80 余单）可接受。要加 `(store_id, settled_at)` 等索引需改 `sql/schema.sql`，**待批准**。
 - 时段只提供 `settled_at`（结账）口径；`created_at` 下单时段**本轮不做**，登记待排。
-- 菜品金额不做优惠分摊；排行固定 TOP 10；报表不做导出（图片/CSV）、预测、会员分析、财务对账。
+- 菜品金额不做优惠分摊；排行固定 TOP 10；报表不做导出（图片/CSV）、会员分析、财务对账（预测由 I-23 新增，见 7.26）。
 - 空状态与无重叠只在 1366×768 断言；< 1180px 仅保证纵向堆叠。
 
 #### 7.23.8 证据
@@ -1629,6 +1638,142 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 - 端到端 API 实测：`docs/evidence/i21-feature-check.txt` — **55 项全过**：支付回调 10 个样本处理时延 min 9.3 / P50 10.3 / P95 26.0 / max 26.0 ms（均 < 2000ms），幂等/签名/时间戳/状态分支全过；评价、制作单、总部菜库下发/覆盖/权限全过。
 - 前端：`frontend-admin` type-check `EXIT=0`、vitest 10/10、build `EXIT=0`；`frontend-customer` type-check `EXIT=0`、`build:h5` 与 `build:mp-weixin` 均 `EXIT=0`。
 - 汇总登记：`docs/evidence/i21-enhancements.md`。
+
+### 7.25 I-22 导师意见整改（两店隔离演示 + 收银菜单收口 + 主线含评价）
+
+**依据**：导师对交付视频 5 点意见中的第 1、2、3 点——① 两个不同门店账号现场验证「店长 A 看不到店 B 数据」；② 收银端侧栏仍有「分类管理、菜品管理」，收银菜单要收口/只读化，并体现总部「仅管店长」约束；③ 下单→后厨→结账→评价主线连贯演示。**后端零改动**：不修改任何 backend 代码、`sql/schema.sql`、权限点清单（`PermissionCode` / `perms.ts` / `permissions.md`），不新增权限码与依赖，不改动既有演示数据。
+
+**改动清单**
+
+| 文件 | 内容 |
+| --- | --- |
+| `frontend-admin/src/router/menus.ts` | `/admin/dish-categories`、`/admin/dishes` 两个菜单项的 `permissions` 由 `[PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW]` 改为 `[PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_MANAGE]`（最小角色 MANAGER），收银员侧栏不再出现分类管理/菜品管理；路由守卫未改（最长匹配菜单 + `menusFor`），收银直达这两个地址自动落 `/403` |
+| `frontend-admin/tests/menus.spec.ts`（新增） | 3 条菜单可见性契约：`CASHIER` 侧栏恰为「订单管理 + 收银台」（不含分类/菜品/门店/桌台/员工/报表/评价/后厨/管理后台）；`MANAGER` 10 项含分类/菜品管理、不含门店管理；`HQ_ADMIN` 7 项不含桌台/评价/收银台/后厨看板。构造 `AuthUser` 只用最小字段 + 类型断言，不 mock 接口 |
+| `frontend-admin/src/views/LoginView.vue` | `DEMO_ACCOUNTS` 增加 `{ role: '二号店店长', username: 'manager02', password: 'Store@123' }`（`demo-chip-manager02`，仍只填入不自动提交）；演示账号区由三列改为 2×2 等宽（≤520px 单列） |
+| `docs/演示脚本.md` | 重写为「V2（导师意见整改版）」：新增 0 角色分层与两店隔离验证、1 收银端菜单只读化、主线含评价（配置→扫码下单→后厨出餐→收银结算/小票→顾客端进度+评价→店长评价管理→报表）；保留 I-16 两次跑通记录为附录 A（标注 2026-12-05 历史，不作当前行为引用） |
+| `docs/evidence/scripts/i22-advisor-check.mjs`（新增） | 零依赖 headless Edge + CDP 证据脚本，覆盖 A/B/C 三组与自清理 |
+| 证据与截图 | `docs/evidence/i22-advisor.txt`、`docs/evidence/shots-i22/`（9 张）；刷新 `login-demo-fill.txt`、`login-ui-redesign.txt`、`i21-frontend-check.txt` 及 `shots-login/login-1440.png`、`login-375.png` |
+
+**账号数据前提**：`manager02` / `cashier02` 仅存在于开发库演示数据（`sql/demo_data.sql`，已接入 `sql/reset_dev.sql`）；`sql/init_data.sql` 与测试库 `catering_order_test_iso` **没有**这两个账号，演示二号店账号前须确认开发库执行过 `demo_data.sql` 或 `reset_dev.sql`。
+
+**实测结果（2026-12-26，真实输出见 `docs/evidence/i22-advisor.txt`）**
+
+- `i22-advisor-check.mjs`：**57/57 通过**（截图 9 张）。
+  - **A 组 两店隔离**：运行时从 `/api/admin/stores` 查得 S001 id=1、S002 id=2；`manager01` 跨店访问 S002 的订单列表/桌台/菜品/评价/员工账号/对方订单详情 6 项全部 403「无权访问其他门店的数据」，`manager02` 反向访问 S001 6 项同样 403；`admin` 两店各 6 类资源均 200。UI：`manager01` 订单管理 17 行全部 `S001` 前缀、桌台仅 `A01–A06`；`manager02` 订单 7 行全部 `S002` 前缀、桌台仅 `B01–B04`。截图 `manager01-orders.png`、`manager01-tables.png`、`manager02-orders.png`、`manager02-tables.png`。
+  - **B 组 收银菜单收口**：`cashier01` 侧栏两侧栏项仅 `[订单管理, 收银台]`（无分类/菜品管理），直达 `/admin/dishes`、`/admin/dish-categories` 均落 `/403`；接口侧 `cashier01` `GET /api/admin/dishes`、`GET /api/admin/dish-categories`、`GET /api/pos/order/menu` 均 200（菜单收口≠接口权限）；`manager01` 侧栏保留分类/菜品/评价/员工/报表，不含门店管理。截图 `cashier01-sidebar.png`、`cashier01-403.png`、`manager01-sidebar.png`。
+  - **C 组 主线含评价（API 驱动 + 自清理）**：动态挑空闲桌 `A03`（避开 A01/A02）→ 桌码换访客令牌 → 选 `扬州炒饭/小份`（skuId=8，库存 37）→ 下单 `S001202612260002`（¥15）→ KDS 接单/出餐 → 顾客端 progress status=2 → 现金结算（自动发起结账）订单 3 / 支付 1 / 桌台 4 → 顾客端 status=3 → 提交 5 星评价（含文字）→ `GET review` 返回 `reviewed=true, rating=5` → `manager01` `/api/admin/reviews?storeId=1&pageSize=100` 命中 → 今日报表订单量 0→1。截图 `review-submitted.png`（顾客端本单已评价）、`reviews-admin.png`（店长评价管理列表显示本单）。
+  - **清理与残留**：清理前后全表行数快照一致（`2/6/10/11/32/35/24/83/19/12/2/4/4/2`），`order/item/payment/review/log = 0/0/0/0/0`；桌台 A03 恢复 `status=0`，规格 skuId=8 恢复 `stock=37`；Redis `catering:stock:1:8` 已删除（下次下单按 DB 重播种）；`catering:lock:table:*` 扫描无残留；全店当日共享序号键 `catering:order:no:S001:20261226` **保留未删除**（value=2，按约定不清）。
+- 登录页 4 卡证据：`login-demo-fill.txt` **10/10**（4 张卡标签与填入、manager02 提示、账号跳转 `/admin`、0 错误）；`login-ui-redesign.txt` **15/15**（1440 桌面 4 卡 2×2 两行、375 宽度 ≤520px 单列不溢出、截图重截 `shots-login/login-1440.png`、`login-375.png`）。（旧登录页证据脚本未入库，本轮用同款 headless Edge + CDP 临时脚本重跑，断言明细见两份 txt。）
+- 前端校验：`i21-frontend-check.txt` — admin `type-check` EXIT=0、`vitest` 4 文件 18 用例全过（含 `menus.spec.ts` 3 条）、`build` EXIT=0；customer `type-check`/`build:h5`/`build:mp-weixin` 全 EXIT=0。
+
+### 7.26 I-23 销量预测（近 14 天 → 未来 7 天，最小二乘线性回归）
+
+**依据**：导师第 5 点意见「数据分析与预测，比如销量预测」。在 I-15 统计报表基础上新增 `GET /api/admin/report/forecast`；不改 `summary` 路径/参数/响应，不做菜品级预测、会员分析、AI/第三方预测服务，不改 `sql/schema.sql`，不新增依赖与权限点。
+
+#### 7.26.1 接口
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/admin/report/forecast` | `report:view`（最小 MANAGER） | 返回 `scope` / `historyDays=14` / `horizonDays=days` / `history[14]` / `forecast[days]` / `model` / `accuracy` / `insufficient` |
+
+- 参数：`storeId` 口径与 `/summary` **完全一致**（总部不传=ALL 跨店汇总、传=单店下钻且门店不存在 404；店长不传=本店、传他店 403「无权访问其他门店的数据」；收银员 403；无令牌 401）；`days` 预测天数，默认 7、允许 1–14，越界或非数字 4001（非数字走参数绑定 `MethodArgumentTypeMismatchException`）。
+- 响应（`ReportForecastVO`，record）：`scope`（同 summary 的 `ALL/STORE` 结构）、`historyDays`、`horizonDays`、`history[{date, orderCount, netRevenue}]`、`forecast[{date, orderCount, netRevenue}]`、`model{name, description, params{historyDays, xOriginOffset, backtestFitDays, backtestHoldoutDays, minValidDays, orderCountAllFit, orderCountBacktestFit, netRevenueAllFit, netRevenueBacktestFit}}`、`accuracy{mapeNetRevenue, maeNetRevenue, mapeOrderCount, maeOrderCount, sampleDays}` 或 `null`、`insufficient`。
+- SQL 用 `GROUP BY DATE(settled_at)` 聚合（`ReportMapper.dailyOrders` / `dailyRefunds`），不落新表、不缓存。
+
+#### 7.26.2 口径
+
+- **历史窗口**：固定近 14 个自然日（含今日），`[今日-13 00:00, 今日+1 00:00)` 右开，与 7.23.5 时区口径一致（`LocalDate.now()`）。
+- **日聚合**：统计订单集 S（`status IN (3,5)`、`settled_at` 落窗）按 `DATE(settled_at)` 分组；`orderCount = count(S)`、`netRevenue = Σ pay_amount(S) − 同单归属期已通过退款`（`audit_status=1`，口径同 7.23.2）；缺数据日补 0。
+- **有效历史天数** = 窗口内 `orderCount > 0` 的天数；`< 3` 或全 0 → `insufficient=true`、`forecast` 全 0（仍返回明天起连续 `days` 天）、`accuracy=null`、`model.params` 各 Fit 为 `null`，**仍返回 200**；响应不出现 `NaN` / `Infinity`，预测值一律非负。
+
+#### 7.26.3 算法与回测（零依赖、可解释、可回测）
+
+- **算法**：最小二乘线性回归（`b = (nΣxy − ΣxΣy) / (nΣx² − (Σx)²)`、`a = (Σy − bΣx) / n`；BigDecimal DECIMAL128 计算，零依赖）。
+- **x 轴**：窗口首日（今日-13）= 0，今日 = 13，明天 = 14。**回测与最终拟合分离**：回测用前 11 天（x=0..10）拟合、预测 x=11..13 对比真实值；最终预测用全部 14 天拟合外推 x=14 .. 14+days-1。`model.params.*AllFit` 为全 14 天拟合、`*BacktestFit` 为前 11 天拟合（展示保留 6 位小数，预测计算用全精度）。
+- **截断**：订单量 `max(0, 四舍五入)`；净营业额 `max(0, HALF_UP 2 位)`，且不出现 `-0.00`。
+- **回测误差**（留出最近 3 天，`accuracy.sampleDays` 固定 3）：
+  - MAE 在全部 3 个验证日上计算（缺数据日 actual 按 0），单位：元 / 单（2 位小数）；
+  - MAPE 只对 `actual > 0` 的验证日计算，**百分数数值**（如 `12.34` 表示 12.34%，2 位小数）；若某指标 3 个验证日均无正样本，则该指标的 `mape` **单独为 `null`**（`accuracy` 仍非 null）；`insufficient=false` 时 `accuracy` 恒非空。
+- 卡片展示：算法名与一句话说明、有效历史样本天数 / 14 天（回测留出 3 天）、回测 MAPE/MAE（`mape=null` 显示「—（回测期无成交）」、`accuracy=null` 显示「样本不足」）、「预测仅供参考，非真实经营数据」；指标可切换「净营业额 / 订单量」；`insufficient=true` 显示空态「历史样本不足，暂不预测」且不渲染 SVG。
+
+#### 7.26.4 前端卡片（`ReportHome.vue`）
+
+- 「销量预测」卡片位于 KPI 与营业时段分布之间，**独立于页面日期筛选**（副标题写明「近 14 天 + 未来 7 天，独立于页面日期筛选」），随门店切换自动刷新（总部可选全部门店或单店）。
+- 图表沿用 I-15 零依赖内联 SVG：历史实线（14 点）+ 预测虚线（从今日连接点起 8 点）+ 预测起点空心圆标记 + 今日/明天分隔虚线；图例在绘图区外；数据点带 `<title>` 原生提示；x 轴约每 3 天一个刻度 + 末点（21 点 → 8 个标签，最小间距 2 slot）。
+- 1366×768 断言（dev 实测）：`documentElement.scrollWidth ≤ innerWidth`、SVG 内全部 `text` 两两矩形不相交、图例与绘图区不相交。
+
+#### 7.26.5 未做与边界
+
+- 不做菜品级预测、不做会员分析、不接任何 AI / 第三方预测服务；不做滚动评估与模型自动选型；不落预测结果表、不缓存。
+- `sql/schema.sql` 未改；`summary` 既有路径/参数/响应未改；`settled_at` 仍无索引（同 7.23.7）。
+- **演示数据日期提示**：`sql/demo_data.sql` 的订单日期相对 `reset_dev.sql` 执行日生成（今天及近 6 天）——若距上次 reset 超过 14 天，预测历史窗口会全 0 走 `insufficient=true` 空态；答辩演示前需重跑 `sql/reset_dev.sql` 或确认库内有近 14 天结账订单。
+
+#### 7.26.6 证据
+
+- 契约测试：`ReportForecastTest` 9 条（线性序列两套拟合、回测 MAE/MAPE 口径、MAPE 按指标单独 null、有效历史 <3 与全 0 空态、缺数据日补 0 与日期连续、负值截断、days 边界、storeId 口径与权限）；`ReportTest` 既有零回归（全量 `clean test` **260 通过 / 0 失败 / 0 跳过**，真编译 206 主 + 26 测试；`docs/evidence/i21-backend-test.txt`）。
+- dev 实测：`docs/evidence/i23-forecast.txt`（**41/41 通过**：HTTP 23 + 浏览器 17 + 清理核对 1；可复用脚本 `docs/evidence/scripts/i23-forecast-check.mjs`，零依赖 headless Edge + CDP），截图 `docs/evidence/shots-i23/` 4 张（1366×768）：`i23-01-forecast-net.png`、`i23-02-forecast-orders.png`、`i23-03-forecast-insufficient.png`、`i23-04-forecast-all-mode.png`。
+- 实测时 dev 近 14 天有效历史 5 天（演示数据 12-15..12-19）、最近 3 天无成交 → 回测 `MAPE=null`、`MAE=0.00`，预测值为 0.00；空态用临时门店（SQL 插入、结束删除，无残留）。
+- 前端校验：`docs/evidence/i21-frontend-check.txt` — admin type-check EXIT=0、vitest 4 文件 18 用例通过、build EXIT=0；customer type-check / build:h5 / build:mp-weixin 全 EXIT=0。
+- 图表素材：`docs/diagrams/17-forecast-method.mmd`（数据来源 → 日聚合 → 算法 → 回测 → 输出与边界），渲染产物 `docs/diagrams/rendered/17-forecast-method.svg`。
+
+### 7.27 I-24 会员储值（最小闭环）
+
+> 依据：导师第 4 点意见「可增加…会员储值…等服务性功能」。范围已定：**1A 最小闭环（开卡 / 模拟充值 / 余额支付 / 退款回补 / 交班体现）· 2A 后台模拟充值、交班增行但不改 `shift_record` · 3A 仅整单余额支付**。顾客端不做、无组合支付、无充值赠送/积分/等级、无真实支付通道、会员按门店隔离、不提供删除接口（只停用）。
+
+#### 7.27.1 表与字段（新增 2 张表，共 17 张）
+
+- `member`：`id`、`store_id`、`phone`、`name`、`balance`、`total_recharge`、`total_pay`、`status`(1 正常 0 停用)、`created_at`、`updated_at`、`deleted`；`UNIQUE KEY uk_member_store_phone(store_id, phone)`（不提供删除接口，uk 不带 deleted）、`KEY idx_member_store_status(store_id, status)`。
+- `member_transaction`：`id`、`store_id`、`member_id`、`type`(1 充值 2 消费 3 退款回补)、`amount`(正数)、`balance_after`、`order_id`、`order_no`、`refund_no`、`operator_id`、`operator_name`、`remark`、`created_at`、`updated_at`、`deleted`；`KEY (member_id, created_at)`、`(store_id, created_at)`、`(order_id)`。
+- `payment_record.method` 注释追加「5 会员储值」（列定义不变）；`shift_record` 表与 `ShiftReportVO` 结构不改；`sql/schema.sql`、`sql/reset_dev.sql`（DROP 列表）、`sql/init_data.sql`（MANAGER 授权展示串追加 `member:view,member:manage`，仅展示）已同步；开发库与测试库已建表，前后快照见 `docs/evidence/i24-ddl.txt`。
+
+#### 7.27.2 权限（新增 2 个权限码）
+
+| 权限码 | 中文名 | 所属端 | 最小角色 | 说明 |
+| --- | --- | --- | --- | --- |
+| `member:view` | 会员查看 | admin | MANAGER | 会员列表与余额流水；菜单 `/admin/members`「会员管理」`[admin:*, member:view]` |
+| `member:manage` | 会员维护 | admin | MANAGER | 开卡 / 模拟充值 / 停用启用 |
+
+- POS 选会员查询 `GET /api/pos/member/lookup` 复用 `order:settle`（最小角色 CASHIER），不新增第三个码；收银员看不到「会员管理」菜单（与 I-22 收银菜单收口一致），调 `/api/admin/members*` 全部 403。
+
+#### 7.27.3 接口
+
+- 后台（`/api/admin/members`）：
+  - `GET /api/admin/members?storeId=&keyword=&status=&pageNum=1&pageSize=20`（`member:view`）：门店口径同员工账号列表——总部必传 `storeId`（缺 4001），店长本店（传他店 403）；`keyword` 匹配手机号或姓名；`pageSize ≤ 100`。
+  - `POST /api/admin/members?storeId=`（`member:manage`）：手机号 `^1[3-9]\d{9}$`、姓名 1–32；同店手机号已存在（含停用）→ 4001「该手机号已开卡」，并发同店同号由 `uk_member_store_phone` 兜底、`DuplicateKeyException` 同样转 4001（不是 5000）；开卡余额 0，不自动充值；写操作日志。
+  - `PATCH /api/admin/members/{id}/status`（`member:manage`）：`status` 0/1；按 id 归属校验（越店 403，不存在 404）；开卡、停用启用、充值三类操作都写 `operation_log`。
+  - `POST /api/admin/members/{id}/recharge`（`member:manage`）：金额 0.01–50000.00 且最多两位小数；仅启用会员可充，停用 4001「会员已停用，不能充值」；**模拟充值**只加 `balance`/`total_recharge`、写 `member_transaction(RECHARGE, balance_after)` 与操作日志，**不写 `payment_record`、不进交班、不进报表**。
+  - `GET /api/admin/members/{id}/transactions?type=&pageNum=&pageSize=`（`member:view`）：时间倒序，含 `type`/`typeLabel`/`amount`/`balanceAfter`/`orderNo`/`refundNo`/`operatorName`/`createdAt`。
+- 收银台（`/api/pos`）：
+  - `GET /api/pos/member/lookup?keyword=`（`order:settle`）：仅令牌门店启用会员，手机号或姓名匹配，最多 10 条，返回 `id/name/phone/balance`；空关键字返回空列表；不接受 `storeId` 参数或头（带即 4001）；总部账号 403。
+  - `POST /api/pos/order/{id}/settle` 扩展 `memberId`（可空）；`method=5` 必填（缺 4001「请选择会员」），`method≠5` 忽略。
+
+#### 7.27.4 余额支付 / 退款回补 / 交班口径
+
+- **余额支付（method=5）**：`common/PaymentMethod` 新增 `MEMBER_BALANCE(5, "会员储值")`，`isImmediate()` 纳入（即时到账、不走模拟支付单与回调 mock）。同一 `@Transactional` 内：校验会员存在/本店/启用（否则 4001「会员不存在或已停用」）→ 条件扣减 `UPDATE member SET balance=balance-?, total_pay=total_pay+? WHERE id=? AND store_id=? AND status=1 AND deleted=0 AND balance>=?` → 0 行区分「会员不存在或已停用」/「会员余额不足」（均 4001）→ 写 `payment_record(method=5, status=PAID, paid_at=now)`、`member_transaction(PAY, amount=应收实付, balance_after, order_id/order_no)` 与操作日志；订单 3、桌台 4、推送沿用即时支付分支；任何失败整笔事务回滚，不留脏数据；并发由条件更新兜底，余额不得为负。
+- **退款回补**：`PosRefundService.executeRefund`（直接执行与审核通过共用）在库存回补之后，若该单已支付记录 `method=5`：按 `member_transaction(type=PAY, order_id)` 定位会员 → 余额同额回补、`total_pay` 同额回退（`GREATEST(total_pay-amount, 0)`，保持净消费口径）→ 写 `member_transaction(REFUND, amount=本次退款额, order_no, refund_no, balance_after)` 与操作日志；查不到 PAY 流水按数据异常 5000 回滚；非储值单退款不变，`refund_record` / `payment_record` 口径不变。
+- **交班**：`PosShiftService.summarize` 中 `method=5` 既不计 `cash` 也不计 `online`（储值消费是预收款消耗，不产生当班现金流），但仍计入 `order_count`（已支付记录的 distinct 订单数）；`report().methods[]` 随枚举自动多出「会员储值」行；`shift_record` 不加列、`matched` 比较字段不变。
+- **报表**：`ReportService` 零改动；营业额按订单 `pay_amount`，与支付方式无关（储值支付订单照常计入）。
+- **错误码**：沿用 4001 / 403 / 404 / 5000，不新增业务错误码。
+
+#### 7.27.5 前端
+
+- 管理端新增「会员管理」页 `/admin/members`（`views/admin/MemberList.vue`、`api/member.ts`，菜单 `[admin:*, member:view]`，收银员不可见）：门店选择（总部必选、店长隐藏）、关键字/状态筛选、分页 20；开卡弹窗（手机号/姓名校验）；模拟充值弹窗（0.01–50000.00）；详情抽屉含会员汇总 + 余额流水分页（类型/金额/变动后余额/订单号/退款单号/操作人/时间）与类型筛选；停用/启用确认。
+- 收银端：`constants/payment.ts` 新增 `MEMBER_BALANCE: 5`（「会员储值」）；`PosSettle.vue` 新增会员区（搜索 `/api/pos/member/lookup` → 选择本店会员 → 显示姓名/手机/余额/清除），按「当前应收（含已填折扣/抹零后的预计应收，与后端 `computeDiscount` 同口径）」判断「会员储值」可选性：未选会员或余额不足时该选项禁用并显示提示；提交带 `memberId`；结算成功 notice 显示后端返回的「会员储值」，失败时原样展示后端 4001 文案（「会员余额不足」「请选择会员」「会员不存在或已停用」）；既有 4 种方式与模拟支付流程不变。
+- 顾客端不动（自助注册 / 余额查询不做）。
+
+#### 7.27.6 测试与证据
+
+- 契约测试：新增 `MemberTest` 6 条（开卡校验/重复含停用/两店同号/并发同号唯一键 4001 非 5000、充值边界与停用不可充、流水倒序筛选分页、状态切换与列表门店口径、lookup 仅本店启用/最多 10 条/空关键字/参数 4001/总部 403、权限 401/403）与 `MemberSettleTest` 12 条（余额支付 happy path 与优惠后按应收实付扣款、余额不足整笔回滚无脏数据、会员不存在/停用/他店/缺 memberId 4001 与非 5 忽略 memberId、并发两单不超扣、单品直接退款与整单审核通过退款回补余额与 `total_pay`、非储值单不回补、缺 PAY 流水 5000 回滚、交班储值不计现金/线上但计入订单数且 methods 含会员储值行 matched=true、报表含储值支付订单、权限 401/403/4001）；全量 `clean test` **278 通过 / 0 失败 / 0 跳过**（真编译 221 主 + 28 测试；基线 260 + 新增 18），**0 条既有断言需改**（`docs/evidence/i21-backend-test.txt`）。
+- dev 实测：`docs/evidence/scripts/i24-member-check.mjs`（零依赖 Node + 无头 Edge CDP）→ `docs/evidence/i24-member.txt` **93/93 通过**：A 组后台会员管理（开卡/充值/列表/流水/lookup/权限）；B 组主线（临时收银员 + 动态空闲桌 → 扫码下单 → KDS 接单/出餐 → 低余额 4001 无脏数据 → 对照桌现金结算 → 开放班次 → POS 页面选会员并点「会员储值」结算 → 页面交班 + 已交班报表「会员储值」行 → 店长整单退款回补）；C 组后台页面截图与 1366×768 无横向滚动断言；D 组自清理（16 张表快照一致、残留 0/0/0/0/0/0/0/0、临时收银员 0、库存恢复 37、Redis stock 键删除、桌台锁无残留、当日共享序号键保留）。
+- 截图：`docs/evidence/shots-i24/` 6 张（1366×768）：`members-admin.png`、`member-recharge.png`、`member-ledger.png`、`pos-member-pay.png`、`pos-member-settled.png`、`shift-member-row.png`。
+- DDL 证据：`docs/evidence/i24-ddl.txt`（两库 15→17 张、列/索引核对、method 注释、MANAGER 授权串）。
+- 前端校验：`docs/evidence/i21-frontend-check.txt` —— admin `type-check` EXIT=0、vitest 4 文件 18 用例通过（`menus.spec.ts` 期望随新增「会员管理」菜单同步）、`build` EXIT=0；customer `type-check` / `build:h5` / `build:mp-weixin` 全 EXIT=0。
+- 流程图素材：`docs/diagrams/18-member-balance-flow.mmd`（开卡 → 模拟充值 → 余额支付 → 退款回补 → 交班/报表），渲染产物 `docs/diagrams/rendered/18-member-balance-flow.svg`。
+
+#### 7.27.7 未做与边界
+
+- 不做顾客端自助注册/余额查询；不做组合支付（仅整单余额支付）；不做充值赠送、积分、等级、优惠券、库存预警；不接真实支付通道；不做跨店通用会员（会员按门店隔离）；不提供会员删除接口（只停用）；不做余额提现。
+- `demo_data.sql` 不预置会员：演示现场开卡（或由脚本自建自清）；`shift_record` 不加列；`ReportService` 不改。
 ## 8. 常见问题
 
 | 现象 | 处理 |
@@ -1675,6 +1820,8 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 | 退款审核流程 | `docs/diagrams/14-refund-audit-flow.mmd` | 已实现（I-14；阈值 / 待审核 / 通过驳回 / refund_item 回补 / ORDER_CANCEL） |
 | 交班汇总与核对 | `docs/diagrams/15-shift-summary.mmd` | 已实现（I-14；开班 / 汇总 / 独立新事务核对 / 报表打印） |
 | 报表指标口径 | `docs/diagrams/16-report-metrics.mmd` | 已实现（I-15；订单 / 支付 / 退款 / 明细 → 指标 + 两条恒等式） |
+| 销量预测方法 | `docs/diagrams/17-forecast-method.mmd` | 已实现（I-23；数据来源 → 日聚合 → 最小二乘回归 → 回测 → 输出与边界） |
+| 会员储值闭环 | `docs/diagrams/18-member-balance-flow.mmd` | 已实现（I-24；开卡 → 模拟充值 → 余额支付 → 退款回补 → 交班/报表；含未做边界） |
 
 渲染（不写入任何 package.json，用 npx 临时执行）：
 

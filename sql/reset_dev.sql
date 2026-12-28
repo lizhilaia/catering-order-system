@@ -15,6 +15,8 @@ USE `catering_order_dev`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `member_transaction`;
+DROP TABLE IF EXISTS `member`;
 DROP TABLE IF EXISTS `order_review`;
 DROP TABLE IF EXISTS `operation_log`;
 DROP TABLE IF EXISTS `shift_record`;

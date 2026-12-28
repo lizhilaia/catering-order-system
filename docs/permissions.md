@@ -37,6 +37,8 @@
 | `dish:manage` | 菜品与规格维护 | admin | MANAGER | 分类、菜品、SKU、库存、图片上传（I-04） |
 | `dish:template` | 总部菜库模板 | admin | HQ_ADMIN | 总部菜库（storeId=0）模板下发到门店（I-21，仅 HQ_ADMIN） |
 | `review:view` | 评价管理 | admin | MANAGER | 查看本店/指定门店订单评价（I-21；总部后台菜单隐藏该项，收银员不可见） |
+| `member:view` | 会员查看 | admin | MANAGER | 会员列表与余额流水（I-24；收银员不可见） |
+| `member:manage` | 会员维护 | admin | MANAGER | 开卡 / 模拟充值 / 停用启用（I-24） |
 | `account:manage` | 员工账号维护 | admin | MANAGER | 含禁用与重置密码 |
 | `report:view` | 统计报表 | admin | MANAGER | 总部跨店、店长本店（I-15） |
 | `order:view` | 订单查询 | admin | CASHIER | 后台订单列表与导出（I-07） |
@@ -52,7 +54,7 @@
 | 角色 | 授权权限码 |
 | --- | --- |
 | `HQ_ADMIN` | `admin:*` |
-| `MANAGER` | `store:view,table:manage,dish:view,dish:manage,report:view,order:view,refund:audit,kds:view,review:view` |
+| `MANAGER` | `store:view,table:manage,dish:view,dish:manage,report:view,order:view,refund:audit,kds:view,review:view,member:view,member:manage` |
 | `CASHIER` | `order:view,table:open,order:create,order:settle,refund:apply,dish:view` |
 
 > 注意：`store:manage` 的最小角色是 `HQ_ADMIN`，因此 MANAGER 默认授权里**不含** `store:manage`。
@@ -66,3 +68,4 @@
 | 2026-12-03 | 新增 `store:view`（最小角色 MANAGER）；`store:manage` 最小角色由 MANAGER 收紧到 `HQ_ADMIN`；删除权限点之外的 `hqOnly` 布尔旁路 | I-03 验收整改第 1 条 |
 | 2026-12-03 | 角色码 `HQ` 全链路改名 `HQ_ADMIN`；写明权限串不参与判权 | I-03 验收整改第 1、2 条 |
 | 2026-12-03 | 新增 `dish:view`（菜品查看，最小角色 **CASHIER**：I-12 开单加菜须能读菜品）；`dish:manage` 说明扩展为分类/菜品/SKU/库存/图片上传 | I-04 菜品域 |
+| 2026-12-28 | 新增 `member:view` / `member:manage`（会员查看 / 会员维护，最小角色均为 MANAGER；POS 选会员复用 `order:settle`，不新增第三个码；收银员不可见会员管理菜单） | I-24 会员储值 |

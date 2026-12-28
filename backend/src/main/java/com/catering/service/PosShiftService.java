@@ -54,7 +54,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * <h3>汇总窗口与口径</h3>
  * 窗口 = {@code [start_time, 交班时刻]}：
  * <ul>
- *   <li>{@code cash_amount} = 窗口内已支付、method=3 的金额；{@code online_amount} = method ∈ {1,2,4}；</li>
+ *   <li>{@code cash_amount} = 窗口内已支付、method=3 的金额；{@code online_amount} = method ∈ {1,2,4}；
+ *       method=5（会员储值，I-24）<b>既不计现金也不计线上</b>（储值消费是预收款消耗，不产生当班现金流），
+ *       但仍计入 {@code order_count}（已支付记录的 distinct 订单数）；</li>
  *   <li>{@code refund_amount} = 窗口内已通过退款按 {@code audit_at} 归集；</li>
  *   <li>{@code discount_amount} = 窗口内订单（{@code settled_at} 落窗）的优惠合计；</li>
  *   <li>{@code order_count} = 窗口内已支付记录的 distinct 订单数。</li>
@@ -257,7 +259,8 @@ public class PosShiftService {
             BigDecimal amount = money(payment.getAmount());
             if (Integer.valueOf(PaymentMethod.CASH.getCode()).equals(payment.getMethod())) {
                 cash = cash.add(amount);
-            } else {
+            } else if (!Integer.valueOf(PaymentMethod.MEMBER_BALANCE.getCode()).equals(payment.getMethod())) {
+                // 会员储值（method=5）不计入现金/线上：预收款消耗不产生当班现金流；但下面仍计入订单量
                 online = online.add(amount);
             }
             if (payment.getOrderId() != null) {

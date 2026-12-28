@@ -75,6 +75,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '员工账号' }
   },
   {
+    path: '/admin/members',
+    name: 'MemberList',
+    component: () => import('@/views/admin/MemberList.vue'),
+    meta: { title: '会员管理' }
+  },
+  {
     path: '/pos',
     name: 'PosHome',
     component: () => import('@/views/pos/PosHome.vue'),

@@ -24,6 +24,8 @@
 | `14-refund-audit-flow.mmd` | 退款审核流程（I-14） | 发起 → 阈值（50 元 / 30% / 同日）→ 待审核 → 通过/驳回 → refund_item 逐条回补与 3→5；整单退款比例 100% 收银员一律待审核；ORDER_CANCEL 取消分支 | README 7.22；doc1 4.5、4.1 |
 | `15-shift-summary.mmd` | 交班汇总与核对（I-14） | 开班（sys_user 行锁唯一）→ 窗口汇总（现金/线上/退款/优惠/订单数） → 独立新事务核对 → 交班 → 报表打印（I-13 三态） | README 7.22；doc1 3.3 P-09 |
 | `16-report-metrics.mmd` | 报表指标口径与数据来源（I-15） | 订单 / 支付 / 退款 / 明细 → 毛额·净额·退款·待审核·订单量·取消·优惠 → 时段 24 桶 / TOP 10 / 门店明细；两条恒等式；退款按订单归属期、取消按 created_at | README 7.23；doc1 3.4 A-08、4.3、10.2 |
+| `17-forecast-method.mmd` | 销量预测方法与口径（I-23） | 数据来源（统计订单集 S）→ 按日聚合（近 14 天缺数据日补 0）→ 有效性判定（有效历史天数 ≥3）→ 最小二乘线性回归（全 14 天拟合外推 vs 前 11 天回测）→ 回测误差（MAE 3 天全量 / MAPE 仅 actual>0）→ 输出与边界（insufficient 空态、负值截断、days 1–14） | README 7.26；ReportService.forecast、ReportForecastVO、ReportMapper.dailyOrders/dailyRefunds；i23-forecast.txt、ReportForecastTest |
+| `18-member-balance-flow.mmd` | 会员储值最小闭环与口径（I-24） | 开卡（member，按门店隔离）→ 后台模拟充值（balance/total_recharge/RECHARGE 流水，不写 payment_record、不进交班/报表）→ POS 余额支付（lookup、method=5 必填 memberId、deductBalance 条件扣减、PAY 流水、订单 3/桌台 4）→ 退款回补（按 PAY 流水定位、balance 与 total_pay 同额回补、REFUND 流水、查不到 5000 回滚）→ 交班/报表口径（method=5 不计 cash/online 仍计入 orderCount，methods 含会员储值行）；含未做边界 | README 7.27；MemberService、PosMemberService、PosOrderService.settle、PosRefundService.executeRefund、PosShiftService.summarize；i24-member.txt、MemberTest、MemberSettleTest |
 
 ## 2. 图内命名与配色约定
 
@@ -148,18 +150,18 @@ M-02 复核时明确**本轮不动**，只登记。
 
 ## 7. 本轮未做
 
-- ~~未渲染 SVG~~ 已渲染，16 张 SVG 见第 8 节；
+- ~~未渲染 SVG~~ 已渲染，18 张 SVG 见第 8 节；
 - 测试用例表已随轮次维护（31 条）；截图累计（**只数 `shots-*/` 目录**；散落 PNG 在括号里注记，不迁移、不改动既有证据文件）：
   **管理端 37** = `shots-i07` 6（`i07-admin-*`；同目录另有 3 张 `i07-customer-*` 属顾客端）+ `shots-m02` 10 + `shots-i15` 5（散落：`i03*` 8 + `i04*` 8）；
   **顾客端 18** = `shots-i06` 8 + `shots-i07` 3（`i07-customer-*`）+ `shots-i16` 的 `i16-01`（4003）/`i16-02`（4002）2（散落：`i05*` 5）；
   **后厨端 14** = `shots-i09` 5 + `shots-i10` 6 + `shots-i12` 的 `i12-08-kds-silent` 1 + `shots-i14` 的 2；
   **收银端 25** = `shots-i11` 7 + `shots-i12` 的 POS 7 + `shots-i13` 5 + `shots-i14` 的 POS 5 + `shots-i16` 的 `i16-03`（API 403）1；四端均已满足「每端 ≥8」；
   **接口文档截图 1** = `shots-i16` 的 `i16-04-swagger`（Swagger UI；**不属于四端**，不计入上面四类）；
-- 时序图见 08（I-10 断线补偿）；I-11 新增 10 桌台状态流转图；I-12 新增 11 结算时序与 12 改单与库存流程；I-13 新增 13 打印流程；I-14 新增 14 退款审核与 15 交班汇总；I-15 新增 16 报表指标口径；I-16 重画 01 与 05、更新 02 与 06。
+- 时序图见 08（I-10 断线补偿）；I-11 新增 10 桌台状态流转图；I-12 新增 11 结算时序与 12 改单与库存流程；I-13 新增 13 打印流程；I-14 新增 14 退款审核与 15 交班汇总；I-15 新增 16 报表指标口径；I-16 重画 01 与 05、更新 02 与 06；I-23 新增 17 销量预测方法；I-24 新增 18 会员储值闭环。
 
 ## 8. 渲染结果（2026-12-05；I-14、I-15、I-16 更新后均已重渲染）
 
-16 张图全部渲染成功（`mermaid-cli 12.2.0`，复用本机 Edge，未下载 Chromium），逐张 `EXIT=0`。M-01 补名时重渲染 02 与 05；M-02 把 A-06 置为已实现后重渲染 02；I-10 把 K-07 置为已实现、并新增 08 与 09；I-11 把 P-01/P-02 置为已实现并新增 10；I-12 把 P-03~P-06 置为已实现、新增 11 与 12，并重渲染 02 / 11 / 12；I-13 把 P-07 置为已实现、新增 13，并重渲染 02。07 同步改为 2→3 已实现并重渲染；I-16 重画 01 与 05、更新 02（C-07 置为已实现）与 06（14 张表），四张均重渲染：
+18 张图全部渲染成功（`mermaid-cli 12.2.0`，复用本机 Edge，未下载 Chromium），逐张 `EXIT=0`。M-01 补名时重渲染 02 与 05；M-02 把 A-06 置为已实现后重渲染 02；I-10 把 K-07 置为已实现、并新增 08 与 09；I-11 把 P-01/P-02 置为已实现并新增 10；I-12 把 P-03~P-06 置为已实现、新增 11 与 12，并重渲染 02 / 11 / 12；I-13 把 P-07 置为已实现、新增 13，并重渲染 02。07 同步改为 2→3 已实现并重渲染；I-16 重画 01 与 05、更新 02（C-07 置为已实现）与 06（14 张表），四张均重渲染；I-23 新增 17（销量预测方法）；I-24 新增 18（会员储值闭环）：
 
 | 文件 | 字节 | 校验 |
 | --- | --- | --- |
@@ -174,6 +176,8 @@ M-02 复核时明确**本轮不动**，只登记。
 | `rendered/14-refund-audit-flow.svg` | 223,451 | 含「阈值判定」「待审核」「审核通过」「驳回」「refund_item」「ORDER_CANCEL」，无错误节点 |
 | `rendered/15-shift-summary.svg` | 213,586 | 含「开班」「汇总」「核对」「交班」「打印交班报表」，无错误节点 |
 | `rendered/16-report-metrics.svg` | 234,521 | 含「净营业额 = 毛 − 退」「Σ hours.revenue」「待审核退款」「按订单归属期」，无错误节点 |
+| `rendered/17-forecast-method.svg` | 218,606 | 含「最小二乘」「Σ pay_amount」「sampleDays」「MAPE」「HALF_UP」「insufficient」「1–14」，无 `class="error-icon"` 与 `Syntax error in text` |
+| `rendered/18-member-balance-flow.svg` | 233,439 | 含「deductBalance」「余额不足」「GREATEST」「会员储值」「PAY」「REFUND」，无 `class="error-icon"` 与 `Syntax error in text` |
 | `rendered/03-flow-order.svg` | 237,687 | 含「guest-token」「uk_order_idempotent」「4003 库存不足」 |
 | `rendered/04-flow-kitchen.svg` | 231,811 | 含「accepted_at」「4004」「ORDER_STATUS」 |
 | `rendered/05-flow-settle.svg` | 219,457 | 含「现金 / 银行卡」「模拟支付单」「3→4」「退款（P-08，I-14）」「整单取消」「交班」「实收 = Σpayment(1) − Σrefund(1)」；无「设计态」，无错误节点 |

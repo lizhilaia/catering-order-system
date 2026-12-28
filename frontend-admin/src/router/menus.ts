@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import {
+  Avatar,
   Bowl,
   ChatDotRound,
   CollectionTag,
@@ -68,14 +69,17 @@ export const menuCatalog: MenuNode[] = [
   {
     path: '/admin/dish-categories',
     title: '分类管理',
-    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW],
+    // 菜单可见性改用 dish:manage（最小角色 MANAGER）：收银员侧栏不再出现分类/菜品管理；
+    // 后端 dish:view 仍对 CASHIER 开放（POS 开单读菜品需要），收口只发生在菜单层。
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_MANAGE],
     group: 'admin',
     icon: CollectionTag
   },
   {
     path: '/admin/dishes',
     title: '菜品管理',
-    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_VIEW],
+    // 同分类管理：收银员不可见；店长/总部仍可见。
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.DISH_MANAGE],
     group: 'admin',
     icon: Dish
   },
@@ -92,6 +96,14 @@ export const menuCatalog: MenuNode[] = [
     permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.ACCOUNT_MANAGE],
     group: 'admin',
     icon: User
+  },
+  {
+    path: '/admin/members',
+    title: '会员管理',
+    // 会员管理按门店隔离，最小角色 MANAGER（member:view）；收银员不可见（与 I-22 收银菜单收口一致）
+    permissions: [PERMISSIONS.ADMIN_ALL, PERMISSIONS.MEMBER_VIEW],
+    group: 'admin',
+    icon: Avatar
   },
   {
     path: '/admin/reports',

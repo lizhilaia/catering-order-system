@@ -2,6 +2,7 @@ package com.catering.service;
 
 import com.catering.common.BizException;
 import com.catering.common.ErrorCode;
+import com.catering.dto.ReportForecastVO;
 import com.catering.dto.ReportSummaryVO;
 import com.catering.mapper.ReportMapper;
 import com.catering.security.LoginUser;
@@ -10,12 +11,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -59,8 +63,26 @@ public class ReportService {
     static final String MODE_STORE = "STORE";
     static final String ALL_STORE_NAME = "全部门店";
 
+    /** 销量预测历史窗口天数（近 14 个自然日，含今日，I-23）。 */
+    static final int FORECAST_HISTORY_DAYS = 14;
+    /** 销量预测默认外推天数与允许范围（1–14，I-23）。 */
+    static final int FORECAST_DEFAULT_DAYS = 7;
+    static final int FORECAST_MIN_HORIZON_DAYS = 1;
+    static final int FORECAST_MAX_DAYS = 14;
+    /** 有效历史天数（orderCount>0）下限：不足 3 天为空态（I-23）。 */
+    static final int FORECAST_MIN_VALID_DAYS = 3;
+    /** 回测留出天数：最近 3 天（x=11..13），用前 11 天拟合（I-23）。 */
+    static final int FORECAST_BACKTEST_DAYS = 3;
+    static final String FORECAST_MODEL_NAME = "最小二乘线性回归";
+    static final String FORECAST_MODEL_DESC = "最小二乘线性回归（零依赖确定性算法）：以窗口首日（今日-13）为 x=0、今日为 x=13、明天为 x=14，"
+            + "按指标对日序号拟合直线 ŷ = a + b·x；回测用前 11 天（x=0..10）拟合预测 x=11..13 对比真实值，"
+            + "最终预测用全部 14 天拟合外推 x=14 起；订单量四舍五入、净营业额保留 2 位，负值截断为 0。"
+            + "回测留出最近 3 天：MAE 在 3 天全量计算（缺数据日按 0），MAPE 只计真实值>0 的日期（百分数数值，2 位小数）。";
+
     private static final DateTimeFormatter DATE = DateTimeFormatter.ISO_LOCAL_DATE;
     private static final BigDecimal ZERO = new BigDecimal("0.00");
+    private static final MathContext MC = MathContext.DECIMAL128;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final ReportMapper reportMapper;
 
@@ -98,6 +120,91 @@ public class ReportService {
                 hours(filter, fromTime, toTime),
                 dishes(filter, fromTime, toTime, byAmount),
                 MODE_ALL.equals(scope.mode()) ? storeRows(fromTime, toTime) : List.of());
+    }
+
+    // ------------------------------------------------------------------ 销量预测（I-23）
+
+    /**
+     * 销量预测：历史窗口固定近 14 个自然日，按日聚合 S 的订单量与净营业额 → 未来 {@code days} 天预测。
+     *
+     * <p>不改 {@link #summary}：门店口径复用 {@link #resolveScope}，日聚合走 {@link ReportMapper#dailyOrders}
+     * 与 {@link ReportMapper#dailyRefunds}（退款按订单归属期，与 7.23.2 一致）。算法、回测与边界口径见
+     * {@link ReportForecastVO} 类注释与 README 7.26。
+     */
+    public ReportForecastVO forecast(LoginUser user, Long storeId, Integer days) {
+        int horizon = days == null ? FORECAST_DEFAULT_DAYS : days;
+        if (horizon < FORECAST_MIN_HORIZON_DAYS || horizon > FORECAST_MAX_DAYS) {
+            throw new BizException(ErrorCode.PARAM_ERROR,
+                    "预测天数必须在 " + FORECAST_MIN_HORIZON_DAYS + "–" + FORECAST_MAX_DAYS + " 天之间");
+        }
+        ReportSummaryVO.Scope scope = resolveScope(user, storeId);
+        Long filter = MODE_ALL.equals(scope.mode()) ? null : scope.storeId();
+
+        LocalDate today = LocalDate.now();
+        LocalDate first = today.minusDays(FORECAST_HISTORY_DAYS - 1);
+        LocalDateTime fromTime = first.atStartOfDay();
+        LocalDateTime toTime = today.plusDays(1).atStartOfDay();
+
+        long[] counts = new long[FORECAST_HISTORY_DAYS];
+        BigDecimal[] nets = new BigDecimal[FORECAST_HISTORY_DAYS];
+        Arrays.fill(nets, ZERO);
+        for (Map<String, Object> row : reportMapper.dailyOrders(filter, fromTime, toTime)) {
+            int index = dayIndex(first, text(row, "d"));
+            if (index < 0 || index >= FORECAST_HISTORY_DAYS) {
+                continue;
+            }
+            counts[index] = number(row, "cnt").longValue();
+            nets[index] = money(decimal(row, "gross"));
+        }
+        for (Map<String, Object> row : reportMapper.dailyRefunds(filter, fromTime, toTime)) {
+            int index = dayIndex(first, text(row, "d"));
+            if (index < 0 || index >= FORECAST_HISTORY_DAYS) {
+                continue;
+            }
+            nets[index] = money(nets[index].subtract(decimal(row, "refund_amt")));
+        }
+
+        List<ReportForecastVO.Day> history = new ArrayList<>(FORECAST_HISTORY_DAYS);
+        int validDays = 0;
+        for (int i = 0; i < FORECAST_HISTORY_DAYS; i++) {
+            history.add(new ReportForecastVO.Day(first.plusDays(i).format(DATE), counts[i], nets[i]));
+            if (counts[i] > 0) {
+                validDays++;
+            }
+        }
+
+        if (validDays < FORECAST_MIN_VALID_DAYS) {
+            // 有效历史天数不足 3 天（含全 0 窗口）：空态而非错误，仍返回 200；params 结构保留、各 Fit 为 null
+            ReportForecastVO.Params emptyParams = new ReportForecastVO.Params(FORECAST_HISTORY_DAYS, 0,
+                    FORECAST_HISTORY_DAYS - FORECAST_BACKTEST_DAYS, FORECAST_BACKTEST_DAYS,
+                    FORECAST_MIN_VALID_DAYS, null, null, null, null);
+            return new ReportForecastVO(scope, FORECAST_HISTORY_DAYS, horizon, history,
+                    zeroForecast(today, horizon), forecastModel(emptyParams), null, true);
+        }
+
+        BigDecimal[] countSeries = new BigDecimal[FORECAST_HISTORY_DAYS];
+        for (int i = 0; i < FORECAST_HISTORY_DAYS; i++) {
+            countSeries[i] = BigDecimal.valueOf(counts[i]);
+        }
+        int fitDays = FORECAST_HISTORY_DAYS - FORECAST_BACKTEST_DAYS;
+        ReportForecastVO.Fit countAll = linearFit(countSeries, FORECAST_HISTORY_DAYS);
+        ReportForecastVO.Fit netAll = linearFit(nets, FORECAST_HISTORY_DAYS);
+        ReportForecastVO.Fit countBacktest = linearFit(countSeries, fitDays);
+        ReportForecastVO.Fit netBacktest = linearFit(nets, fitDays);
+        ReportForecastVO.Accuracy accuracy = backtest(countBacktest, netBacktest, counts, nets);
+
+        List<ReportForecastVO.Day> forecast = new ArrayList<>(horizon);
+        for (int i = 0; i < horizon; i++) {
+            int x = FORECAST_HISTORY_DAYS + i;   // 明天 = 14；今日 = 13；窗口首日 = 0
+            forecast.add(new ReportForecastVO.Day(first.plusDays(x).format(DATE),
+                    predictCount(countAll, x), predictNet(netAll, x)));
+        }
+
+        ReportForecastVO.Params params = new ReportForecastVO.Params(FORECAST_HISTORY_DAYS, 0,
+                fitDays, FORECAST_BACKTEST_DAYS, FORECAST_MIN_VALID_DAYS,
+                roundFit(countAll), roundFit(countBacktest), roundFit(netAll), roundFit(netBacktest));
+        return new ReportForecastVO(scope, FORECAST_HISTORY_DAYS, horizon, history, forecast,
+                forecastModel(params), accuracy, false);
     }
 
     // ------------------------------------------------------------------ 时段
@@ -236,5 +343,110 @@ public class ReportService {
             }
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ 销量预测辅助（I-23）
+
+    private static ReportForecastVO.Model forecastModel(ReportForecastVO.Params params) {
+        return new ReportForecastVO.Model(FORECAST_MODEL_NAME, FORECAST_MODEL_DESC, params);
+    }
+
+    /** 空/不足态预测：日期从明天起连续，指标全 0、金额 0.00。 */
+    private static List<ReportForecastVO.Day> zeroForecast(LocalDate today, int horizon) {
+        List<ReportForecastVO.Day> list = new ArrayList<>(horizon);
+        for (int i = 1; i <= horizon; i++) {
+            list.add(new ReportForecastVO.Day(today.plusDays(i).format(DATE), 0L, ZERO));
+        }
+        return list;
+    }
+
+    /** x 轴以窗口首日为 0；无法解析或越界返回 -1。 */
+    private static int dayIndex(LocalDate first, String raw) {
+        if (raw == null || raw.length() < 10) {
+            return -1;
+        }
+        try {
+            return (int) ChronoUnit.DAYS.between(first, LocalDate.parse(raw.substring(0, 10)));
+        } catch (DateTimeParseException e) {
+            return -1;
+        }
+    }
+
+    /** 最小二乘线性拟合（x = 0..n-1）：b = (nΣxy − ΣxΣy) / (nΣx² − (Σx)²)，a = (Σy − bΣx) / n。 */
+    private static ReportForecastVO.Fit linearFit(BigDecimal[] series, int n) {
+        BigDecimal bn = BigDecimal.valueOf(n);
+        BigDecimal sx = BigDecimal.ZERO;
+        BigDecimal sy = BigDecimal.ZERO;
+        BigDecimal sxy = BigDecimal.ZERO;
+        BigDecimal sxx = BigDecimal.ZERO;
+        for (int i = 0; i < n; i++) {
+            BigDecimal x = BigDecimal.valueOf(i);
+            BigDecimal y = series[i];
+            sx = sx.add(x);
+            sy = sy.add(y);
+            sxy = sxy.add(x.multiply(y));
+            sxx = sxx.add(x.multiply(x));
+        }
+        BigDecimal denominator = bn.multiply(sxx).subtract(sx.multiply(sx));
+        BigDecimal slope = bn.multiply(sxy).subtract(sx.multiply(sy)).divide(denominator, MC);
+        BigDecimal intercept = sy.subtract(slope.multiply(sx)).divide(bn, MC);
+        return new ReportForecastVO.Fit(slope, intercept);
+    }
+
+    /** 回测：留出最近 3 天（x=11..13），用前 11 天拟合后的预测值与真实值比较。 */
+    private static ReportForecastVO.Accuracy backtest(ReportForecastVO.Fit countFit, ReportForecastVO.Fit netFit,
+                                                      long[] counts, BigDecimal[] nets) {
+        int start = FORECAST_HISTORY_DAYS - FORECAST_BACKTEST_DAYS;
+        BigDecimal countAbsSum = BigDecimal.ZERO;
+        BigDecimal netAbsSum = BigDecimal.ZERO;
+        BigDecimal countApeSum = BigDecimal.ZERO;
+        BigDecimal netApeSum = BigDecimal.ZERO;
+        int countPositiveDays = 0;
+        int netPositiveDays = 0;
+        for (int i = start; i < FORECAST_HISTORY_DAYS; i++) {
+            long predCount = predictCount(countFit, i);
+            BigDecimal predNet = predictNet(netFit, i);
+            long actualCount = counts[i];
+            BigDecimal actualNet = nets[i];
+            BigDecimal countAbs = BigDecimal.valueOf(Math.abs(predCount - actualCount));
+            BigDecimal netAbs = predNet.subtract(actualNet).abs();
+            countAbsSum = countAbsSum.add(countAbs);
+            netAbsSum = netAbsSum.add(netAbs);
+            if (actualCount > 0) {
+                countApeSum = countApeSum.add(countAbs.divide(BigDecimal.valueOf(actualCount), MC).multiply(HUNDRED));
+                countPositiveDays++;
+            }
+            if (actualNet.compareTo(BigDecimal.ZERO) > 0) {
+                netApeSum = netApeSum.add(netAbs.divide(actualNet, MC).multiply(HUNDRED));
+                netPositiveDays++;
+            }
+        }
+        BigDecimal days = BigDecimal.valueOf(FORECAST_BACKTEST_DAYS);
+        BigDecimal maeCount = countAbsSum.divide(days, 2, RoundingMode.HALF_UP);
+        BigDecimal maeNet = netAbsSum.divide(days, 2, RoundingMode.HALF_UP);
+        BigDecimal mapeCount = countPositiveDays == 0 ? null
+                : countApeSum.divide(BigDecimal.valueOf(countPositiveDays), 2, RoundingMode.HALF_UP);
+        BigDecimal mapeNet = netPositiveDays == 0 ? null
+                : netApeSum.divide(BigDecimal.valueOf(netPositiveDays), 2, RoundingMode.HALF_UP);
+        return new ReportForecastVO.Accuracy(mapeNet, maeNet, mapeCount, maeCount, FORECAST_BACKTEST_DAYS);
+    }
+
+    /** 订单量预测：四舍五入到整数，负值截断为 0（非负）。 */
+    private static long predictCount(ReportForecastVO.Fit fit, int x) {
+        BigDecimal raw = fit.intercept().add(fit.slope().multiply(BigDecimal.valueOf(x)));
+        return Math.max(0L, raw.setScale(0, RoundingMode.HALF_UP).longValue());
+    }
+
+    /** 净营业额预测：HALF_UP 2 位，负值截断为 0，且不出现 -0.00。 */
+    private static BigDecimal predictNet(ReportForecastVO.Fit fit, int x) {
+        BigDecimal raw = fit.intercept().add(fit.slope().multiply(BigDecimal.valueOf(x)));
+        BigDecimal scaled = raw.setScale(2, RoundingMode.HALF_UP);
+        return scaled.signum() <= 0 ? ZERO : scaled;
+    }
+
+    /** 拟合系数输出保留 6 位小数（仅展示与断言用；预测计算用全精度）。 */
+    private static ReportForecastVO.Fit roundFit(ReportForecastVO.Fit fit) {
+        return new ReportForecastVO.Fit(fit.slope().setScale(6, RoundingMode.HALF_UP),
+                fit.intercept().setScale(6, RoundingMode.HALF_UP));
     }
 }

@@ -31,7 +31,9 @@ const BRAND_POINTS = [
 const DEMO_ACCOUNTS = [
   { role: '总部管理员', username: 'admin', password: 'Admin@123' },
   { role: '店长', username: 'manager01', password: 'Store@123' },
-  { role: '收银员', username: 'cashier01', password: 'Cashier@123' }
+  { role: '收银员', username: 'cashier01', password: 'Cashier@123' },
+  // 二号店店长仅存在于开发库演示数据（demo_data.sql / reset_dev.sql）；init_data.sql 与测试库没有
+  { role: '二号店店长', username: 'manager02', password: 'Store@123' }
 ]
 
 function fillDemo(account: (typeof DEMO_ACCOUNTS)[number]) {
@@ -434,7 +436,7 @@ async function submit() {
 
 .demo-chips {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 

@@ -1,0 +1,83 @@
+﻿============ I-22 导师意见整改实测 时间=2026-12-26T15:42:23.437Z ============
+PASS  动态查询门店 S001/S002 storeId — S001.id=1 S002.id=2
+门店动态解析: S001(id=1 一号店（演示店）) / S002(id=2 二号店（隔离验证店）)
+PASS  管理员可读两店订单与桌台（基线数据存在） — orders A/B=17/7 tables A/B=6/4
+
+--- A. 两店隔离（导师意见 1）---
+PASS  manager01→S002 跨店访问订单列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager01→S002 跨店访问桌台列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager01→S002 跨店访问菜品列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager01→S002 跨店访问评价列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager01→S002 跨店访问员工账号列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager01→S002 跨店访问对方订单详情 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问订单列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问桌台列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问菜品列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问评价列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问员工账号列表 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  manager02→S001 跨店访问对方订单详情 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  admin 可读 S001 六类资源均 200 — orders/tables/dishes/reviews/accounts/orderDetail = 200
+PASS  admin 可读 S002 六类资源均 200 — orders/tables/dishes/reviews/accounts/orderDetail = 200
+PASS  UI manager01 订单管理仅显示 S001 订单 — rows=17 sample=S001202612190008,S001202612190007
+PASS  UI manager01 桌台管理仅显示一号店桌台（无二号店桌台） — 哪些=A01,A02,A03,A04,A05,A06
+PASS  UI manager02 订单管理仅显示 S002 订单 — rows=7 sample=S002202612190002,S002202612190001
+PASS  UI manager02 桌台管理仅显示二号店桌台 — 桌台=B01,B02,B03,B04
+
+--- B. 收银菜单收口（导师意见 2）---
+PASS  接口侧 cashier01 GET /api/admin/dishes 仍 200 — status=200 code=0
+PASS  接口侧 cashier01 GET /api/admin/dish-categories 仍 200 — status=200 code=0
+PASS  接口侧 cashier01 POS 读菜品菜单仍 200（不受菜单收口影响） — status=200 code=0
+PASS  UI cashier01 侧栏只有「订单管理 + 收银台」 — 侧栏=[订单管理,收银台]
+PASS  UI cashier01 侧栏不含分类管理/菜品管理 — 侧栏=[订单管理,收银台]
+PASS  UI cashier01 直达 /admin/dishes 落 /403 — 最终路径=/403
+PASS  UI cashier01 直达 /admin/dish-categories 落 /403 — 最终路径=/403
+PASS  UI manager01 侧栏仍有分类/菜品/评价/员工/报表 — 侧栏=[管理后台,桌台管理,分类管理,菜品管理,订单管理,员工账号,统计报表,评价管理,收银台,后厨看板]
+PASS  UI manager01 侧栏不含门店管理 — 侧栏=[管理后台,桌台管理,分类管理,菜品管理,订单管理,员工账号,统计报表,评价管理,收银台,后厨看板]
+
+--- C. 主线含评价（API 驱动 + 自清理）---
+测试前快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=19 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=2
+测试前 operation_log.maxId=2；共享序号键 catering:order:no:S001:20261226 初始存在=1
+PASS  报表基线可读（今日订单量） — status=200 orderCount=0
+PASS  动态选中空闲桌（status=0，避开演示重点桌） — tableId=4 tableNo=A03 status=0
+PASS  桌码内容解析（storeId/tableId/sig） — pages/menu?storeId=1&tableId=4&sig=rdLbaTtkH1uCU8iCBzgpCrSVr3kOSBy18ccmA134OFc
+PASS  凭桌码换取访客令牌 — status=200 tableNo=A03
+PASS  从顾客端菜单选中可售有库存规格 — 扬州炒饭/小份 skuId=8 stock=37
+PASS  顾客扫码下单成功（待接单 status=0） — status=200 orderNo=S001202612260002 pay=15
+PASS  下单后桌台转为已下单（2） — tableStatus=2
+PASS  后厨接单成功（0→1） — status=200 code=0
+PASS  后厨出餐成功（1→2） — status=200 code=0
+PASS  顾客端订单进度为已出餐（status=2） — status=200 orderStatus=2 label=已出餐
+PASS  收银现金结算成功（订单 3 / 支付 1 / 桌台 4） — status=200 order=3 pay=1 table=4 amount=15
+PASS  顾客端订单进度为已结账（status=3） — status=200 orderStatus=3 label=已结账
+PASS  已结账订单提交 5 星评价成功 — status=200 rating=5 content=导师意见整改主线演示评价 4l8ij0
+PASS  GET 评价返回 reviewed=true（5 星 + 文字） — {"reviewed":true,"rating":5,"content":"导师意见整改主线演示评价 4l8ij0","createdAt":"2026-12-26T23:42:36"}
+PASS  manager01 评价管理查到本单评价 — status=200 total=9 hit=true
+PASS  报表今日订单量较基线 +1 — baseline=0 after=1
+PASS  截图 review-submitted.png（顾客端本单已评价） — 390×844
+PASS  截图 reviews-admin.png（店长评价管理显示本单 5 星评价） — rows=9
+
+--- C-清理与残留核对 ---
+清理后快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=19 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=2
+PASS  清理后演示数据行数快照与测试前一致 — 2/6/10/11/32/35/24/83/19/12/2/4/4/2 -> 2/6/10/11/32/35/24/83/19/12/2/4/4/2
+PASS  清理后桌台状态快照与测试前一致 — before=1:2,2:0,3:0,4:0,5:2,6:3,7:0,8:0,9:0,10:2 after=1:2,2:0,3:0,4:0,5:2,6:3,7:0,8:0,9:0,10:2
+PASS  清理后测试订单/明细/支付/评价/操作日志残留均为 0 — order/item/payment/review/log = 0/0/0/0/0
+PASS  清理后桌台状态恢复原值 — tableId=4 status=0 (原 0)
+PASS  清理后规格库存恢复原值 — skuId=8 stock=37 (原 37)
+PASS  Redis stock 键已删除（下次下单按 DB 现值重播种） — key=catering:stock:1:8 value=(absent)
+PASS  桌台锁 catering:lock:table:* 无残留 — scan 结果为空
+PASS  当日共享序号键保留未删除 — key=catering:order:no:S001:20261226 exists=1 value=2
+PASS  浏览器控制台 0 错误 — no console errors
+PASS  截图文件齐全 — manager01-orders.png, manager01-tables.png, manager02-orders.png, manager02-tables.png, cashier01-sidebar.png, cashier01-403.png, manager01-sidebar.png, review-submitted.png, reviews-admin.png
+
+=============== 截图清单 ===============
+  docs/evidence/shots-i22/manager01-orders.png
+  docs/evidence/shots-i22/manager01-tables.png
+  docs/evidence/shots-i22/manager02-orders.png
+  docs/evidence/shots-i22/manager02-tables.png
+  docs/evidence/shots-i22/cashier01-sidebar.png
+  docs/evidence/shots-i22/cashier01-403.png
+  docs/evidence/shots-i22/manager01-sidebar.png
+  docs/evidence/shots-i22/review-submitted.png
+  docs/evidence/shots-i22/reviews-admin.png
+
+=============== 汇总：57 通过 / 0 失败（断言 57 条）===============

@@ -492,7 +492,9 @@ class ReportTest {
 
     private String tokenFor(long ownerStoreId, String role, String template, String password, String realName)
             throws Exception {
-        String username = "p15r_" + role.toLowerCase() + "_" + (System.nanoTime() % 100000);
+        // nanoTime 取模可能在同一次 setUp 的两次 manager 创建上碰撞（uk_username），补递增序号避免偶发 flake
+        String username = "p15r_" + role.toLowerCase() + "_" + (System.nanoTime() % 100000)
+                + "_" + SEQ.incrementAndGet();
         jdbcTemplate.update("INSERT INTO sys_user (username, password, real_name, phone, role_code, store_id, "
                         + "status, deleted) SELECT ?, password, ?, '', ?, ?, 1, 0 FROM sys_user WHERE username = ?",
                 username, realName, role, ownerStoreId, template);

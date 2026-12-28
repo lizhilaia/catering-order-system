@@ -30,6 +30,7 @@ import com.catering.entity.BizOrder;
 import com.catering.entity.DiningTable;
 import com.catering.entity.Dish;
 import com.catering.entity.DishSku;
+import com.catering.entity.Member;
 import com.catering.entity.OrderItem;
 import com.catering.entity.PaymentRecord;
 import com.catering.mapper.BizOrderMapper;
@@ -75,6 +76,7 @@ import java.util.stream.Collectors;
  * <h3>支付</h3>
  * 现金/银行卡即时落 status=1 的支付记录；微信/支付宝只生成 status=0 的<b>模拟支付单</b>
  * （内容 {@code MOCKPAY:<payNo>}，不是真实链接），由演示入口或轮询确认后置 1。
+ * 会员储值（I-24，method=5）在同一事务内扣减会员余额后即时落 status=1，不走模拟支付单与回调（仅整单，不支持组合支付）。
  * 对账只统计 status=1；status=2 的关闭记录保留追溯。
  */
 @Slf4j
@@ -105,6 +107,7 @@ public class PosOrderService {
     private final OperationLogService operationLog;
     private final PushService pushService;
     private final PaymentCallbackSigner callbackSigner;
+    private final PosMemberService posMemberService;
 
     // ------------------------------------------------------------------ 查询
 
@@ -394,14 +397,23 @@ public class PosOrderService {
      * 之后继续原有结算；未全部出餐时 4002 并提示「仍有 N 张订单未出餐，不允许结算」。
      * 若后续结算失败（折扣超限等），整个事务回滚，不会留下「已发起结账但未结算」的半状态。
      *
-     * <p>现金/银行卡即时完成；微信/支付宝只生成待支付的模拟支付单，订单保持 2，等演示触发或轮询确认。
+     * <p>现金/银行卡/会员储值（I-24）即时完成；微信/支付宝只生成待支付的模拟支付单，订单保持 2，等演示触发或轮询确认。
+     *
+     * <p>会员储值（method=5）：{@code memberId} 必填（缺 4001「请选择会员」）；同一事务内先条件扣减会员余额
+     * （余额不足 4001「会员余额不足」，会员不存在/停用/他店 4001「会员不存在或已停用」），再写 payment_record（method=5、PAID）
+     * 与 PAY 流水；任何步骤失败整笔事务回滚，不留脏数据。method≠5 时忽略 memberId。
      */
     @Transactional
     public PosSettleVO settle(LoginUser user, Long orderId, PosSettleRequest request) {
         Long storeId = requireStore(user);
         PaymentMethod method = PaymentMethod.of(request.method());
         if (method == null) {
-            throw new BizException(ErrorCode.PARAM_ERROR, "支付方式只能是 1 微信 / 2 支付宝 / 3 现金 / 4 银行卡");
+            throw new BizException(ErrorCode.PARAM_ERROR,
+                    "支付方式只能是 1 微信 / 2 支付宝 / 3 现金 / 4 银行卡 / 5 会员储值");
+        }
+        boolean memberBalance = method == PaymentMethod.MEMBER_BALANCE;
+        if (memberBalance && request.memberId() == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "请选择会员");
         }
         BizOrder snapshot = orderMapper.selectById(orderId);
         if (snapshot == null) {
@@ -434,6 +446,10 @@ public class PosOrderService {
         }
 
         Breakdown breakdown = computeDiscount(user, activeItems(orderId), request);
+        // 会员储值：先条件扣减余额并写 PAY 流水（失败 4001 会让整个事务回滚，订单/桌台/支付单均不变）
+        Member paidMember = memberBalance
+                ? posMemberService.pay(user, storeId, request.memberId(), breakdown.pay(), order)
+                : null;
         boolean immediate = method.isImmediate();
         LocalDateTime now = LocalDateTime.now();
 
@@ -483,7 +499,10 @@ public class PosOrderService {
                 "订单 " + order.getOrderNo() + " 方式=" + method.getLabel()
                         + " 方式类型=" + (immediate ? "即时" : "模拟支付")
                         + " 应收=" + breakdown.pay() + " 优惠=" + breakdown.discount()
-                        + " 赠送=" + breakdown.giftAmount() + " 支付单=" + payment.getPayNo());
+                        + " 赠送=" + breakdown.giftAmount() + " 支付单=" + payment.getPayNo()
+                        + (paidMember == null ? ""
+                        : " 会员=" + paidMember.getName() + "/" + paidMember.getPhone()
+                        + " 余额=" + paidMember.getBalance()));
         log.info("POS 结算 storeId={} orderNo={} method={} immediate={} pay={} discount={}",
                 storeId, order.getOrderNo(), method.getCode(), immediate, breakdown.pay(), breakdown.discount());
         return new PosSettleVO(toDetail(reloadOrder(orderId)), toPaymentVO(payment),

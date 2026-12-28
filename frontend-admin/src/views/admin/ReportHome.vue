@@ -6,7 +6,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '@/api/http'
 import { storeApi, type StoreVO } from '@/api/store'
-import { reportApi, type ReportSort, type ReportSummary } from '@/api/report'
+import { reportApi, type ForecastDay, type ReportForecast, type ReportSort, type ReportSummary } from '@/api/report'
 import { useUserStore } from '@/stores/user'
 
 /**
@@ -31,6 +31,13 @@ const sort = ref<ReportSort>('sales')
 const data = ref<ReportSummary | null>(null)
 const loading = ref(false)
 const error = ref('')
+
+// ---- 销量预测（I-23）：独立于页面日期筛选，固定近 14 天 + 未来 7 天；随门店切换刷新 ----
+const FORECAST_DAYS = 7
+const forecast = ref<ReportForecast | null>(null)
+const forecastLoading = ref(false)
+const forecastError = ref('')
+const forecastMetric = ref<'netRevenue' | 'orderCount'>('netRevenue')
 
 function today(): string {
   const now = new Date()
@@ -64,6 +71,21 @@ async function load(): Promise<void> {
     error.value = cause instanceof ApiError ? cause.message : `加载报表失败：${String(cause)}`
   } finally {
     loading.value = false
+  }
+}
+
+async function loadForecast(): Promise<void> {
+  forecastLoading.value = true
+  forecastError.value = ''
+  try {
+    forecast.value = await reportApi.forecast({
+      storeId: canSwitchStore.value && typeof scopeValue.value === 'number' ? scopeValue.value : undefined,
+      days: FORECAST_DAYS
+    })
+  } catch (cause) {
+    forecastError.value = cause instanceof ApiError ? cause.message : `加载销量预测失败：${String(cause)}`
+  } finally {
+    forecastLoading.value = false
   }
 }
 
@@ -144,6 +166,132 @@ function scopeLabel(): string {
   return data.value.scope.mode === 'ALL' ? '全部门店汇总' : data.value.scope.storeName
 }
 
+// ---------------------------------------------------------------- 销量预测派生数据（I-23，零依赖内联 SVG）
+
+/** 预测图 SVG 画布：沿用 I-15 的 viewBox 1000×280；预测线段多留右侧边距避免末尾日期标签被裁切。 */
+const F_SVG_W = 1000
+const F_SVG_H = 280
+const F_PAD_L = 44
+const F_PAD_R = 28
+const F_PAD_T = 12
+const F_PAD_B = 28
+const F_PLOT_W = F_SVG_W - F_PAD_L - F_PAD_R
+const F_PLOT_H = F_SVG_H - F_PAD_T - F_PAD_B
+const F_PLOT_BOTTOM = F_PAD_T + F_PLOT_H
+
+/** 有效历史天数 = 近 14 天窗口内 orderCount > 0 的天数（与服务端判定同口径）。 */
+const forecastValidDays = computed(
+  () => (forecast.value?.history ?? []).filter((day) => Number(day.orderCount) > 0).length
+)
+
+function forecastValue(day: ForecastDay): number {
+  return forecastMetric.value === 'netRevenue' ? Number(day.netRevenue) : Number(day.orderCount)
+}
+
+const forecastPoints = computed(() => {
+  const current = forecast.value
+  if (!current || current.insufficient) {
+    return []
+  }
+  const all = [...current.history, ...current.forecast]
+  const values = all.map((day) => forecastValue(day))
+  const maxValue = Math.max(forecastMetric.value === 'netRevenue' ? 0.01 : 1, ...values)
+  const slot = all.length > 1 ? F_PLOT_W / (all.length - 1) : F_PLOT_W
+  return all.map((day, index) => {
+    const value = values[index]
+    return {
+      index,
+      date: day.date,
+      value,
+      x: Number((F_PAD_L + slot * index).toFixed(1)),
+      y: Number((F_PLOT_BOTTOM - (value / maxValue) * F_PLOT_H).toFixed(1)),
+      future: index >= current.history.length
+    }
+  })
+})
+
+const forecastMaxValue = computed(() => {
+  const values = forecastPoints.value.map((point) => point.value)
+  return Math.max(forecastMetric.value === 'netRevenue' ? 0.01 : 1, ...values)
+})
+
+const forecastHistoryLine = computed(() =>
+  forecastPoints.value.filter((point) => !point.future).map((point) => `${point.x},${point.y}`).join(' ')
+)
+
+/** 预测虚线从「今日」点出发连接 7 个预测点，视觉上与历史实线连续；预测起点（第一个预测日）另画空心圆标记。 */
+const forecastLine = computed(() => {
+  const points = forecastPoints.value
+  if (points.length === 0) {
+    return ''
+  }
+  const history = points.filter((point) => !point.future)
+  const future = points.filter((point) => point.future)
+  return [...(history.length > 0 ? [history[history.length - 1]] : []), ...future]
+    .map((point) => `${point.x},${point.y}`)
+    .join(' ')
+})
+
+const forecastSplitX = computed(() => {
+  const points = forecastPoints.value
+  const history = points.filter((point) => !point.future)
+  const future = points.filter((point) => point.future)
+  if (history.length === 0 || future.length === 0) {
+    return 0
+  }
+  return Number(((history[history.length - 1].x + future[0].x) / 2).toFixed(1))
+})
+
+const forecastYTicks = computed(() =>
+  [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
+    y: F_PLOT_BOTTOM - F_PLOT_H * ratio,
+    label: (forecastMaxValue.value * ratio).toFixed(0)
+  }))
+)
+
+/** x 轴约每 3 天一个刻度 + 末点（21 个数据点 → 8 个标签，最小间距 2 个 slot），1366 下不重叠。 */
+const forecastXTicks = computed(() => {
+  const points = forecastPoints.value
+  if (points.length === 0) {
+    return []
+  }
+  const step = Math.max(1, Math.floor((points.length - 1) / 6))
+  const indexes = new Set<number>()
+  for (let i = 0; i < points.length; i += step) {
+    indexes.add(i)
+  }
+  indexes.add(points.length - 1)
+  return [...indexes].sort((a, b) => a - b).map((index) => ({
+    index,
+    x: points[index].x,
+    label: points[index].date.slice(5)
+  }))
+})
+
+function forecastTip(point: { date: string; value: number; future: boolean }): string {
+  const text = forecastMetric.value === 'netRevenue' ? `¥${point.value.toFixed(2)}` : `${point.value} 单`
+  return `${point.date}：${text}（${point.future ? '预测' : '历史'}）`
+}
+
+/** 卡片回测误差文案：MAPE 为百分数数值（2 位）；无正样本写「—（回测期无成交）」；accuracy=null 写「样本不足」。 */
+function forecastAccuracyText(): string {
+  const current = forecast.value
+  if (!current) {
+    return ''
+  }
+  if (!current.accuracy) {
+    return '回测误差：样本不足'
+  }
+  const accuracy = current.accuracy
+  const isRevenue = forecastMetric.value === 'netRevenue'
+  const mape = isRevenue ? accuracy.mapeNetRevenue : accuracy.mapeOrderCount
+  const mae = isRevenue ? accuracy.maeNetRevenue : accuracy.maeOrderCount
+  const unit = isRevenue ? '元' : '单'
+  const mapeText = mape === null ? '—（回测期无成交）' : `${Number(mape).toFixed(2)}%`
+  const maeText = mae === null ? '—' : `${Number(mae).toFixed(2)} ${unit}`
+  return `回测误差（留出 ${accuracy.sampleDays} 天）：MAPE ${mapeText} · MAE ${maeText}`
+}
+
 function scopeHint(): string {
   return canSwitchStore.value ? '切换门店：全部门店汇总 / 单店下钻' : '店长账号只统计本店'
 }
@@ -164,9 +312,15 @@ onMounted(async () => {
     scopeValue.value = scopeQuery
   }
   await load()
+  void loadForecast()
 })
 
-watch([scopeValue, sort], () => {
+watch(scopeValue, () => {
+  void load()
+  void loadForecast()
+})
+
+watch(sort, () => {
   void load()
 })
 </script>
@@ -252,6 +406,129 @@ watch([scopeValue, sort], () => {
         <span class="kpi-value">{{ data.kpi.cancelledCount }}</span>
       </div>
     </div>
+
+    <el-card
+      shadow="never"
+      class="chart-card forecast-card"
+      data-testid="forecast-card"
+      v-loading="forecastLoading"
+    >
+      <template #header>
+        <div class="card-header">
+          <span>销量预测</span>
+          <span class="card-hint" data-testid="forecast-window-hint">
+            近 {{ forecast?.historyDays ?? 14 }} 天 + 未来 {{ forecast?.horizonDays ?? FORECAST_DAYS }} 天，独立于页面日期筛选
+          </span>
+        </div>
+      </template>
+      <div v-if="forecastError" class="error" data-testid="forecast-error">{{ forecastError }}</div>
+      <template v-else-if="forecast">
+        <div class="forecast-meta">
+          <span class="forecast-algo" data-testid="forecast-algo">
+            算法：{{ forecast.model.name }} — {{ forecast.model.description }}
+          </span>
+        </div>
+        <div class="forecast-toolbar">
+          <el-radio-group v-model="forecastMetric" size="small" data-testid="forecast-metric">
+            <el-radio-button label="netRevenue" data-testid="forecast-metric-net">净营业额</el-radio-button>
+            <el-radio-button label="orderCount" data-testid="forecast-metric-orders">订单量</el-radio-button>
+          </el-radio-group>
+          <span class="card-hint" data-testid="forecast-samples">
+            有效历史样本 {{ forecastValidDays }} / {{ forecast.historyDays }} 天（回测留出 {{ forecast.model.params.backtestHoldoutDays }} 天）
+          </span>
+          <span class="card-hint" data-testid="forecast-accuracy">{{ forecastAccuracyText() }}</span>
+        </div>
+        <div v-if="forecast.insufficient" class="empty" data-testid="forecast-empty">历史样本不足，暂不预测</div>
+        <template v-else>
+          <div class="legend" data-testid="forecast-legend">
+            <span class="legend-item"><i class="dot dot-history" />历史实线（{{ forecast.historyDays }} 天）</span>
+            <span class="legend-item"><i class="dot dot-forecast" />预测虚线（{{ forecast.horizonDays }} 天）</span>
+          </div>
+          <div class="chart-wrap">
+            <svg
+              class="hourly forecast-svg"
+              viewBox="0 0 1000 280"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="销量预测折线图"
+              :data-metric="forecastMetric"
+              data-testid="forecast-svg"
+            >
+              <line
+                v-for="tick in forecastYTicks"
+                :key="`f-grid-${tick.y}`"
+                :x1="F_PAD_L"
+                :x2="F_SVG_W - F_PAD_R"
+                :y1="tick.y"
+                :y2="tick.y"
+                class="grid"
+              />
+              <text
+                v-for="tick in forecastYTicks"
+                :key="`f-y-${tick.y}`"
+                :x="F_PAD_L - 8"
+                :y="tick.y + 4"
+                text-anchor="end"
+                class="axis-text"
+              >{{ tick.label }}</text>
+              <line
+                v-if="forecastSplitX > 0"
+                :x1="forecastSplitX"
+                :x2="forecastSplitX"
+                :y1="F_PAD_T"
+                :y2="F_PLOT_BOTTOM"
+                class="forecast-split"
+              />
+              <polyline
+                :points="forecastHistoryLine"
+                class="line history-line"
+                data-testid="forecast-history-line"
+              />
+              <polyline :points="forecastLine" class="forecast-line" data-testid="forecast-future-line" />
+              <circle
+                v-for="point in forecastPoints.filter((item) => !item.future)"
+                :key="`f-h-${point.index}`"
+                :cx="point.x"
+                :cy="point.y"
+                r="2.5"
+                class="forecast-dot history-dot"
+              >
+                <title>{{ forecastTip(point) }}</title>
+              </circle>
+              <circle
+                v-for="point in forecastPoints.filter((item) => item.future)"
+                :key="`f-f-${point.index}`"
+                :cx="point.x"
+                :cy="point.y"
+                r="2.5"
+                class="forecast-dot future-dot"
+              >
+                <title>{{ forecastTip(point) }}</title>
+              </circle>
+              <circle
+                v-if="forecastPoints.length > forecast.historyDays"
+                :cx="forecastPoints[forecast.historyDays].x"
+                :cy="forecastPoints[forecast.historyDays].y"
+                r="5"
+                class="forecast-start"
+                data-testid="forecast-start-marker"
+              >
+                <title>预测起点：{{ forecastPoints[forecast.historyDays].date }}</title>
+              </circle>
+              <text
+                v-for="tick in forecastXTicks"
+                :key="`f-x-${tick.index}`"
+                :x="tick.x"
+                :y="F_SVG_H - 8"
+                text-anchor="middle"
+                class="axis-text"
+              >{{ tick.label }}</text>
+            </svg>
+          </div>
+        </template>
+        <div class="forecast-foot" data-testid="forecast-disclaimer">预测仅供参考，非真实经营数据</div>
+      </template>
+    </el-card>
 
     <el-card v-if="data" shadow="never" class="chart-card">
       <template #header>
@@ -570,5 +847,72 @@ watch([scopeValue, sort], () => {
   width: 150px;
   text-align: right;
   color: var(--el-text-color-regular);
+}
+
+/* ---- 销量预测卡片（I-23）：历史实线 + 预测虚线，图例在绘图区之外 ---- */
+.forecast-meta {
+  margin-bottom: 6px;
+}
+
+.forecast-algo {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.forecast-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.dot-history {
+  background: var(--el-color-primary);
+  border-radius: 50%;
+}
+
+.dot-forecast {
+  background: transparent;
+  border: 2px dashed var(--el-color-warning);
+  border-radius: 50%;
+}
+
+.forecast-split {
+  stroke: var(--el-border-color);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.history-line {
+  stroke: var(--el-color-primary);
+}
+
+.forecast-line {
+  fill: none;
+  stroke: var(--el-color-warning);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.forecast-dot.history-dot {
+  fill: var(--el-color-primary);
+}
+
+.forecast-dot.future-dot {
+  fill: var(--el-color-warning);
+}
+
+.forecast-start {
+  fill: var(--el-color-white);
+  stroke: var(--el-color-warning);
+  stroke-width: 2;
+}
+
+.forecast-foot {
+  margin-top: 6px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 </style>

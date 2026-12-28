@@ -7,6 +7,7 @@ import com.catering.common.DiningTableStatus;
 import com.catering.common.ErrorCode;
 import com.catering.common.OrderItemStatus;
 import com.catering.common.OrderStatus;
+import com.catering.common.PaymentMethod;
 import com.catering.common.PaymentStatus;
 import com.catering.common.RefundAuditStatus;
 import com.catering.common.RefundType;
@@ -66,6 +67,11 @@ import java.util.stream.Collectors;
  * <h3>库存与锁</h3>
  * 审核执行时逐条「明细 status != 3 → 3」条件更新，<b>rows=1 才回补</b>（releaseStock 无幂等）。
  * 退款/审核只锁订单行（不改桌台，不请求桌台锁）；取消锁「桌台 → 订单」，与结算同序。
+ *
+ * <h3>会员储值退款回补（I-24）</h3>
+ * 直接执行与审核通过共用 {@link #executeRefund}：在库存回补之后，若该单已支付记录 {@code method=5}（会员储值），
+ * 按 PAY 流水定位会员→余额同额回补、{@code total_pay} 同额回退→写 REFUND 流水与日志；
+ * 查不到 PAY 流水按数据异常 5000 抛错回滚。非储值单路径不变（refund_record / payment_record 口径不变）。
  */
 @Slf4j
 @Service
@@ -86,6 +92,7 @@ public class PosRefundService {
     private final OrderService orderService;
     private final OperationLogService operationLog;
     private final PushService pushService;
+    private final PosMemberService posMemberService;
 
     // ------------------------------------------------------------------ 申请
 
@@ -202,7 +209,7 @@ public class PosRefundService {
         insertRefundItems(record, alloc);
 
         if (direct) {
-            executeRefund(user, order, alloc);
+            executeRefund(user, order, alloc, record.getRefundNo());
         }
         operationLog.record(user, ACTION_APPLY, OperationLogService.OBJECT_ORDER, order.getId(),
                 "订单 " + order.getOrderNo() + " 退款单 " + record.getRefundNo()
@@ -248,7 +255,7 @@ public class PosRefundService {
         if (alloc.isEmpty()) {
             throw new BizException(ErrorCode.ERROR, "退款单缺少明细，无法审核");
         }
-        executeRefund(user, order, alloc);
+        executeRefund(user, order, alloc, snapshot.getRefundNo());
         operationLog.record(user, ACTION_APPROVE, OperationLogService.OBJECT_ORDER, order.getId(),
                 "退款单 " + snapshot.getRefundNo() + " 订单 " + order.getOrderNo()
                         + " 金额=" + money(snapshot.getAmount())
@@ -402,8 +409,8 @@ public class PosRefundService {
 
     // ------------------------------------------------------------------ 内部：执行退款
 
-    /** 逐条明细条件更新 → rows=1 才回补；全部无效明细时订单 3→5，否则同状态推送让端上重拉。 */
-    private void executeRefund(LoginUser operator, BizOrder order, Map<Long, BigDecimal> alloc) {
+    /** 逐条明细条件更新 → rows=1 才回补；会员储值单回补余额；全部无效明细时订单 3→5，否则同状态推送让端上重拉。 */
+    private void executeRefund(LoginUser operator, BizOrder order, Map<Long, BigDecimal> alloc, String refundNo) {
         Long storeId = order.getStoreId();
         for (Map.Entry<Long, BigDecimal> entry : alloc.entrySet()) {
             OrderItem item = itemMapper.selectById(entry.getKey());
@@ -423,6 +430,13 @@ public class PosRefundService {
             }
             orderService.releaseStock(storeId, item.getSkuId(), item.getQuantity(),
                     "退款 " + order.getOrderNo() + " " + itemLabel(item));
+        }
+        // 会员储值单（I-24）：库存回补之后回补会员余额；按 PAY 流水定位会员，查不到 5000 回滚
+        PaymentRecord paid = paidRecord(storeId, order.getId());
+        if (paid != null && Integer.valueOf(PaymentMethod.MEMBER_BALANCE.getCode()).equals(paid.getMethod())) {
+            BigDecimal refundAmount = alloc.values().stream()
+                    .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+            posMemberService.refund(operator, order, refundAmount, refundNo);
         }
         long active = itemMapper.selectCount(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, order.getId())

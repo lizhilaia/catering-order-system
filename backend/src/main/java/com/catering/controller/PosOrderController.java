@@ -165,11 +165,12 @@ public class PosOrderController {
 
     @Operation(summary = "结算", description = "订单必须 2；桌台允许 2 已下单或 3 待结账（其他 4002）。"
             + "桌台为 2 时在同一事务内自动补做发起结账（2→3）；该桌仍有未出餐订单时 4002"
-            + "「仍有 N 张订单未出餐，不允许结算」。现金/银行卡即时支付，微信/支付宝生成待支付模拟单。"
-            + "金额与优惠服务端重算，discount/pay/payment.amount 同源。")
+            + "「仍有 N 张订单未出餐，不允许结算」。现金/银行卡/会员储值（method=5，I-24，需 memberId）即时支付，"
+            + "微信/支付宝生成待支付模拟单。金额与优惠服务端重算，discount/pay/payment.amount 同源。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "结算成功（模拟支付时为待支付单）"),
-            @ApiResponse(responseCode = "400", description = "参数（4001）/ 桌台状态（4002）/ 订单状态（4004）"),
+            @ApiResponse(responseCode = "400", description = "参数（4001）/ 桌台状态（4002）/ 订单状态（4004）/ "
+                    + "会员储值：缺 memberId、会员不存在或已停用、余额不足（4001）"),
             @ApiResponse(responseCode = "403", description = "总部 / 他店 / 折扣超限（403）"),
             @ApiResponse(responseCode = "404", description = "订单不存在（404）")
     })

@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS `payment_record` (
     `store_id`      BIGINT        NOT NULL COMMENT '门店标识',
     `order_id`      BIGINT        NOT NULL COMMENT '订单主键，关联 biz_order.id',
     `order_no`      VARCHAR(32)   NOT NULL COMMENT '订单号快照',
-    `method`        TINYINT       NOT NULL DEFAULT 1 COMMENT '支付方式：1 微信 2 支付宝 3 现金 4 银行卡',
+    `method`        TINYINT       NOT NULL DEFAULT 1 COMMENT '支付方式：1 微信 2 支付宝 3 现金 4 银行卡 5 会员储值',
     `amount`        DECIMAL(10,2) NOT NULL COMMENT '支付金额（元）',
     `status`        TINYINT       NOT NULL DEFAULT 0 COMMENT '支付状态：0 待支付 1 已支付 2 已关闭',
     `operator_id`   BIGINT        NOT NULL DEFAULT 0 COMMENT '收银员账号主键',
@@ -350,3 +350,48 @@ CREATE TABLE IF NOT EXISTS `order_review` (
     KEY `idx_review_store_created` (`store_id`, `created_at`),
     KEY `idx_review_store_rating` (`store_id`, `rating`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单评价';
+
+-- ---------------------------------------------------------------------------
+-- 15. member 会员（I-24：会员按门店隔离，手机号仅店内唯一；不提供删除接口，只停用）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `member` (
+    `id`             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `store_id`       BIGINT        NOT NULL COMMENT '门店标识',
+    `phone`          VARCHAR(20)   NOT NULL COMMENT '手机号（11 位，同店唯一）',
+    `name`           VARCHAR(32)   NOT NULL COMMENT '会员姓名',
+    `balance`        DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '余额（元）',
+    `total_recharge` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '累计充值（元）',
+    `total_pay`      DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '累计净消费（元，退款回补同额回退）',
+    `status`         TINYINT       NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 停用',
+    `created_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '开卡时间',
+    `updated_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`        TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_member_store_phone` (`store_id`, `phone`),
+    KEY `idx_member_store_status` (`store_id`, `status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员';
+
+-- ---------------------------------------------------------------------------
+-- 16. member_transaction 会员余额流水（I-24：1 充值 2 消费 3 退款回补，金额恒为正数）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `member_transaction` (
+    `id`            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `store_id`      BIGINT        NOT NULL COMMENT '门店标识',
+    `member_id`     BIGINT        NOT NULL COMMENT '会员主键，关联 member.id',
+    `type`          TINYINT       NOT NULL COMMENT '流水类型：1 充值 2 消费 3 退款回补',
+    `amount`        DECIMAL(10,2) NOT NULL COMMENT '变动金额（正数，元）',
+    `balance_after` DECIMAL(10,2) NOT NULL COMMENT '变动后余额（元）',
+    `order_id`      BIGINT        NOT NULL DEFAULT 0 COMMENT '订单主键（消费/退款回补）',
+    `order_no`      VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '订单号快照',
+    `refund_no`     VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '退款单号快照（退款回补）',
+    `operator_id`   BIGINT        NOT NULL DEFAULT 0 COMMENT '操作人账号主键',
+    `operator_name` VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '操作人姓名快照',
+    `remark`        VARCHAR(255)  NOT NULL DEFAULT '' COMMENT '备注',
+    `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+    `updated_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`       TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_mtx_member_created` (`member_id`, `created_at`),
+    KEY `idx_mtx_store_created` (`store_id`, `created_at`),
+    KEY `idx_mtx_order` (`order_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员余额流水';

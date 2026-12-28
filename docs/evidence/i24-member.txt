@@ -1,0 +1,108 @@
+﻿============ I-24 会员储值实测 时间=2026-12-28T14:31:04.780Z ============
+PASS  后端健康检查 up — code=0 status=up
+PASS  管理端 dev server 可访问 — status=200
+PASS  动态查询门店 S001/S002 storeId — S001.id=1 S002.id=2
+门店动态解析: S001(id=1 一号店（演示店）) / S002(id=2 二号店（隔离验证店）)
+测试前快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+
+--- A. 后台会员管理（开卡 / 充值 / 列表 / 流水 / lookup / 权限） ---
+PASS  开卡手机号格式错误 4001 — status=400 code=4001 message=手机号格式不正确，须为 11 位大陆手机号
+PASS  开卡姓名超过 32 字 4001 — status=400 code=4001
+PASS  店长开卡成功（余额 0.00、状态正常、门店=令牌门店） — status=200 id=13 phone=13968264779 balance=0 statusLabel=正常
+PASS  同店重复手机号开卡 4001「该手机号已开卡」 — status=400 code=4001 message=该手机号已开卡
+PASS  两店可同号（会员按门店隔离）：总部带 storeId 在 S002 开同一手机号成功 — status=200 storeId=2
+PASS  总部开卡缺 storeId 4001 — status=400 code=4001 message=总部调用须指定门店 storeId
+PASS  店长跨店开卡 403 — status=403 code=403 message=无权访问其他门店的数据
+PASS  再开两张测试会员（停用样例 / 低余额样例） — disabled=15 low=16
+PASS  模拟充值 0.01 → 余额/累计充值 0.01 — balance=0.01 totalRecharge=0.01
+PASS  模拟充值 100.00 → 余额 100.01、累计充值 100.01 — balance=100.01 totalRecharge=100.01
+PASS  充值金额边界 0 → 4001 — status=400 code=4001 message=充值金额须为 0.01–50000.00
+PASS  充值金额边界 0.001（三位小数） → 4001 — status=400 code=4001 message=充值金额最多两位小数
+PASS  充值金额边界 50000.01（超上限） → 4001 — status=400 code=4001 message=充值金额须为 0.01–50000.00
+PASS  开卡与模拟充值不写 payment_record、不进交班 — payment_record 20→20；shift_record 4→4
+PASS  停用会员成功（status 0 / statusLabel 停用） — status=0 label=停用
+PASS  停用会员不可充值 4001（含「已停用」） — status=400 message=会员已停用，不能充值
+PASS  低余额会员充值 1.00 — balance=1
+PASS  店长会员列表仅返回本店（含新会员） — total=3 storeIds=1
+PASS  二号店店长列表仅返回 S002（不含一号店会员） — total=1 storeIds=2
+PASS  总部会员列表缺 storeId → 4001 — status=400 code=4001
+PASS  店长传他店 storeId 查会员列表 → 403 — status=403 message=无权访问其他门店的数据
+PASS  总部带 storeId 查 S002 会员可用 — total=1
+PASS  店长按 status=0 筛选可见停用会员 — total=1
+PASS  会员流水分页倒序（2 条 RECHARGE：最新 100.00 在前、balanceAfter 100.01） — ["充值:100:100.01:张店长","充值:0.01:0.01:张店长"]
+PASS  流水 type=2（消费）当前 0 条 — total=0
+PASS  流水分页 pageSize=1 → total 2 / list 1 — total=2 size=1
+PASS  流水 type 非法 4001 — status=400 code=4001
+PASS  他店店长查会员流水 403 — status=403 message=无权访问其他门店的数据
+PASS  收银员 lookup 按手机号命中本店启用会员（含余额） — [{"id":13,"name":"I24会员甲","phone":"13968264779","balance":100.01}]
+PASS  收银员 lookup 按姓名匹配 — len=1
+PASS  lookup 不返回停用会员 — len=0
+PASS  lookup 空关键字返回空列表 200 — len=0
+PASS  lookup 仅本店：二号店店长搜一号店独有手机号返回空 — len=0
+PASS  两店同号时 lookup 只返回本店会员（不返回一号店同号会员） — [{"id":14,"name":"I24会员乙店","phone":"13968264779","balance":0}]
+PASS  lookup 带 storeId 参数 → 4001（门店只认令牌） — status=400 code=4001
+PASS  lookup 无令牌 401 — status=401
+PASS  lookup 总部账号 403 — status=403 message=总部账号暂不支持收银台，请用门店账号登录
+PASS  收银员调会员列表 403 — status=403 message=无权限执行该操作
+PASS  收银员开卡 403 — status=403
+PASS  收银员充值 403 — status=403
+PASS  收银员改会员状态 403 — status=403
+PASS  收银员查会员流水 403 — status=403
+PASS  会员列表无令牌 401 — status=401
+
+--- B. 会员储值主线（临时收银员 + 两张空闲桌 + 页面选会员结算） ---
+PASS  店长创建临时收银员账号（用于本次实测，结束后删除） — id=10 username=i24c_7dkiff
+PASS  动态选中两张空闲桌（status=0，避开演示重点桌） — T1=A03(id=4) T2=A05(id=6)
+PASS  两张桌码均换取访客令牌成功 — T1=A03 T2=A05
+PASS  从顾客端菜单选中可售且库存≥2 的规格 — 扬州炒饭/小份 skuId=8 stock=37
+PASS  主线桌：顾客扫码下单 → KDS 接单 → 出餐（订单 2、桌台 2） — orderNo=S001202612280007 orderId=33 pay=15 table=A03
+PASS  对照桌：顾客扫码下单 → KDS 接单 → 出餐（订单 2） — orderNo=S001202612280008 orderId=34 pay=15 table=A05
+PASS  低余额会员余额（1.00）低于对照桌应收 — pay=15
+PASS  临时收银员开班成功 — shiftId=8 shiftNo=SF17984682667122623
+PASS  低余额会员余额支付 → 4001「会员余额不足」且无脏数据（订单仍 2、无支付单/流水、余额不变） — status=400 code=4001 message=会员余额不足 order=2 payments=0 balance=1 tx=1
+PASS  结算无令牌 401 — status=401
+PASS  结算总部账号 403 — status=403 message=总部账号暂不支持收银台，请用门店账号登录
+PASS  结算带 storeId 参数 4001（门店只认令牌） — status=400 code=4001
+PASS  对照桌现金结算成功（订单 3 / 支付 method=3 PAID） — status=200 amount=15 order=3
+PASS  收银员侧栏无「会员管理」（仅 收银台 + 订单管理） — sidebar=[订单管理,收银台]
+PASS  1366×768 POS 结算页无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  POS 选中本店会员并选择「会员储值」（未选会员时选项禁用、选中后可选） — member=I24会员甲/13968264779
+PASS  截图 pos-member-pay.png（POS 选会员 + 会员储值） — 1366×768
+PASS  页面点「结算」完成会员储值支付：订单 3 / payment method=5 PAID / 桌台 4 — orderStatus=3 payMethod=5 amount=15 tableStatus=4
+PASS  余额扣减准确 + PAY 流水（type=2 / amount=应收 / balance_after / order_no / 操作人） — balance 100.01→85.01 totalPay=15 tx=2|15.00|85.01|S001202612280007|I24实测收银
+PASS  结算日志含 方式=会员储值 与会员/余额 — 订单 S001202612280007 方式=会员储值 方式类型=即时 应收=15.00 优惠=0.00 赠送=0 支付单=PAY17984682694691110 会员=I24会员甲/13968264779 余额=85.01
+PASS  截图 pos-member-settled.png（会员储值结算后） — pos-member-settled.png
+PASS  页面交班完成：现金=对照桌现金、线上=0.00、订单数=2（含会员储值单） — cash=¥15.00 online=¥0.00 orders=2
+PASS  交班报表页面出现「会员储值」行（金额/笔数正确） — 支付方式 金额 笔数 微信 ¥0.00 0 支付宝 ¥0.00 0 现金 ¥15.00 1 银行卡 ¥0.00 0 会员储值 ¥15.00 1
+PASS  1366×768 交班报表页无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  截图 shift-member-row.png（已交班报表「会员储值」行） — 1366×768
+PASS  交班汇总：现金=对照桌现金、线上不含储值（0.00）、订单量=2（含储值单） — cash=15 online=0 orderCount=2
+PASS  交班 methods[] 含「会员储值」行（amount=储值单金额、count=1）且含现金行 — methods=["微信:0:0","支付宝:0:0","现金:15:1","银行卡:0:0","会员储值:15:1"]
+PASS  交班核对 matched=true 且实时口径一致（现金=现金单、线上=0、订单数=2） — matched=true rtCash=15 rtOnline=0 rtOrders=2
+PASS  店长整单退款直接通过（auditStatus=1、amount=储值单实付） — status=200 audit=1 amount=15 refundNo=RFD17984682734376779
+PASS  退款回补余额与 total_pay（余额 +退款额、total_pay 归 0）、REFUND 流水含 orderNo/refundNo — balance 85.01→100.01 totalPay=0 tx=3|15.00|100.01|S001202612280007|RFD17984682734376779
+PASS  整单退款后订单状态 5（已退款） — orderStatus=5
+
+--- C. 后台会员管理页面截图（1366×768） ---
+PASS  店长侧栏含「会员管理」 — sidebar=[管理后台,桌台管理,分类管理,菜品管理,订单管理,员工账号,会员管理,统计报表,评价管理,收银台,后厨看板]
+PASS  会员列表显示测试会员（余额 100.01） — rows=3
+PASS  1366×768 会员列表页无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  截图 members-admin.png（后台会员列表） — 1366×768
+PASS  截图 member-recharge.png（模拟充值弹窗） — 1366×768
+PASS  会员详情抽屉显示 4 条流水（含 退款回补 与 refundNo） — rows=4
+PASS  1366×768 详情抽屉页无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  截图 member-ledger.png（会员详情与余额流水） — 1366×768
+PASS  浏览器控制台无 error/exception — 0 条
+
+--- D. 清理与残留核对 ---
+清理后快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  清理后演示数据行数快照与测试前一致（16 张表） — 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0 -> 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0
+PASS  清理后桌台状态快照与测试前一致 — before=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2 after=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2
+PASS  清理后临时会员/流水/订单/明细/支付/退款/交班/日志残留均为 0 — order/item/payment/refund/member/member_tx/shift/log = 0/0/0/0/0/0/0/0
+PASS  清理后临时收银员账号残留为 0 — temp_users=0
+PASS  清理后规格库存恢复原值，Redis stock 键已删除 — skuId=8 stock=37 (原 37) redis=(absent)
+PASS  桌台锁 catering:lock:table:* 无残留 — scan 结果为空
+PASS  当日共享序号键保留未删除 — key=catering:order:no:S001:20261228 exists=1 value=8 (测试前=6)
+
+截图文件（6 张）: pos-member-pay.png, pos-member-settled.png, shift-member-row.png, members-admin.png, member-recharge.png, member-ledger.png
+=============== 汇总：93 通过 / 0 失败（断言 93 条）===============

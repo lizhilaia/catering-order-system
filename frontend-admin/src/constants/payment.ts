@@ -7,7 +7,9 @@ export const PAY_METHOD = {
   WECHAT: 1,
   ALIPAY: 2,
   CASH: 3,
-  CARD: 4
+  CARD: 4,
+  /** 会员储值（I-24）：扣减会员余额，即时到账，仅整单 */
+  MEMBER_BALANCE: 5
 } as const
 
 export const PAY_STATUS = {
@@ -20,7 +22,8 @@ export const PAY_METHODS: { value: number; label: string; hint: string }[] = [
   { value: PAY_METHOD.WECHAT, label: '微信', hint: '模拟支付单 + 轮询' },
   { value: PAY_METHOD.ALIPAY, label: '支付宝', hint: '模拟支付单 + 轮询' },
   { value: PAY_METHOD.CASH, label: '现金', hint: '即时完成' },
-  { value: PAY_METHOD.CARD, label: '银行卡', hint: '即时完成' }
+  { value: PAY_METHOD.CARD, label: '银行卡', hint: '即时完成' },
+  { value: PAY_METHOD.MEMBER_BALANCE, label: '会员储值', hint: '扣减会员余额，即时完成（仅整单）' }
 ]
 
 export function payMethodLabel(value: number | null | undefined): string {

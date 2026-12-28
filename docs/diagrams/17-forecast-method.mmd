@@ -1,0 +1,55 @@
+%% 图名：17 销量预测方法与口径（I-23）
+%% 事实来源：
+%%   docs/README.md 7.26（接口、窗口、算法、回测、边界）
+%%   backend/.../service/ReportService.java（forecast、linearFit、backtest、predictCount/predictNet）
+%%   backend/.../mapper/ReportMapper.java（dailyOrders、dailyRefunds）
+%%   backend/.../dto/ReportForecastVO.java（响应结构）
+%%   docs/evidence/i23-forecast.txt（41 项实测）、ReportForecastTest（9 条契约）
+%% 生成日期：2026-12-28
+%% 实现状态：已实现（I-23）；零依赖最小二乘线性回归；仅订单量与净营业额，不做菜品级预测
+flowchart LR
+  subgraph SRC["数据来源（统计订单集 S）"]
+    O["biz_order<br/>deleted=0, status ∈ (3,5)<br/>settled_at ∈ [今日-13 00:00, 明日 00:00)"]
+    R["refund_record<br/>audit_status=1, deleted=0<br/>按订单归属期（join 订单）"]
+  end
+
+  subgraph AGG["按日聚合（近 14 个自然日，含今日）"]
+    D["GROUP BY DATE(settled_at)<br/>缺数据日补 0"]
+    M["orderCount = count(S)<br/>netRevenue = Σ pay_amount − 已通过退款"]
+    V{"有效历史天数<br/>orderCount>0 的天数 ≥ 3 ?"}
+  end
+
+  subgraph ALG["算法：最小二乘线性回归（零依赖）"]
+    X["x 轴：窗口首日=0，今日=13，明天=14<br/>ŷ = a + b·x"]
+    ALL["最终拟合：全部 14 天（x=0..13）<br/>外推 x=14 .. 14+days-1"]
+    BT["回测拟合：前 11 天（x=0..10）<br/>预测 x=11..13 对比真实值"]
+  end
+
+  subgraph BTN["回测误差（留出最近 3 天，sampleDays=3）"]
+    MAE["MAE：3 天全量（缺数据日按 0）<br/>单位：元 / 单"]
+    MAPE["MAPE：只计 actual>0 的日期<br/>百分数数值，2 位小数<br/>某指标无正样本 → 该指标 mape=null"]
+  end
+
+  subgraph OUT["输出 GET /api/admin/report/forecast"]
+    OK["insufficient=false<br/>history[14] + forecast[days]<br/>model{name,description,params}<br/>accuracy{mapeNet,maeNet,mapeOrders,maeOrders,sampleDays}"]
+    EMPTY["insufficient=true（仍 200）<br/>forecast 全 0、accuracy=null<br/>history 仍 14 天"]
+  end
+
+  O --> D
+  R --> D
+  D --> M
+  M --> V
+  V -- "≥ 3 天" --> X
+  V -- "不足 3 天或全 0" --> EMPTY
+  X --> ALL
+  X --> BT
+  BT --> MAE
+  BT --> MAPE
+  ALL --> OK
+  MAE --> OK
+  MAPE --> OK
+
+  TRUNC["截断：订单量 max(0, 四舍五入)；净营业额 max(0, HALF_UP 2 位)，不出现 -0.00"]
+  ALL --- TRUNC
+  NOTE["边界：days 默认 7、允许 1–14（越界或非数字 4001）；storeId 口径同 /summary；<br/>有效历史天数不足 3 或全 0 → 空态；预测仅供参考，非真实经营数据"]
+  OK --- NOTE

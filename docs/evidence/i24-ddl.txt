@@ -1,0 +1,85 @@
+=== I-24 会员储值 DDL 证据 时间=2026-12-28 22:10:55 ===
+
+== [BEFORE] 两库表清单（首次执行前：15 张，不含 member / member_transaction） ==
+catering_order_dev       table_count=15  member_exists=0
+catering_order_test_iso  table_count=15  member_exists=0
+
+== DDL 执行方式 ==
+1) sql/schema.sql 已追加 `member`、`member_transaction` 两表，payment_record.method 注释追加「5 会员储值」。
+2) 首次用 PowerShell 管道喂 SQL 时默认编码把中文注释写成了 ?；已对两库 DROP 两表并改用 `mysql -e "source <utf8 文件>"`（UTF-8 直读）重建。
+3) sql/reset_dev.sql DROP 列表已加两表；sql/init_data.sql 的 MANAGER 授权展示串追加 member:view,member:manage，并同步 UPDATE 两库 sys_role。
+
+== sys_role 授权展示串设置（不影响判权，仅 /me 展示与菜单） ==
+
+== [AFTER] 两库表清单与结构核对（应 17 张） ==
+--- catering_order_dev ---
+table_count=17
+member rows=0 comment=会员
+member_transaction rows=0 comment=会员余额流水
+member_cols=11
+member_tx_cols=15
+member_indexes=idx_member_store_status,PRIMARY,uk_member_store_phone
+member_tx_indexes=idx_mtx_member_created,idx_mtx_order,idx_mtx_store_created,PRIMARY
+payment_method_comment=支付方式：1 微信 2 支付宝 3 现金 4 银行卡 5 会员储值
+payment_method_type=tinyint nullable=NO default=1
+MANAGER_permission=store:view,table:manage,dish:view,dish:manage,order:view,kds:view,refund:audit,report:view,review:view,member:view,member:manage
+TABLE_COMMENT_CHECK member=会员
+COL_COMMENT_CHECK phone=手机号（11 位，同店唯一）
+--- catering_order_test_iso ---
+table_count=17
+member rows=0 comment=会员
+member_transaction rows=0 comment=会员余额流水
+member_cols=11
+member_tx_cols=15
+member_indexes=idx_member_store_status,PRIMARY,uk_member_store_phone
+member_tx_indexes=idx_mtx_member_created,idx_mtx_order,idx_mtx_store_created,PRIMARY
+payment_method_comment=支付方式：1 微信 2 支付宝 3 现金 4 银行卡 5 会员储值
+payment_method_type=tinyint nullable=NO default=1
+MANAGER_permission=store:view,table:manage,dish:view,dish:manage,order:view,kds:view,refund:audit,report:view,review:view,member:view,member:manage
+TABLE_COMMENT_CHECK member=会员
+COL_COMMENT_CHECK phone=手机号（11 位，同店唯一）
+
+== 新增两表 DDL（与 sql/schema.sql 逐字一致） ==
+-- 15. member 会员（I-24：会员按门店隔离，手机号仅店内唯一；不提供删除接口，只停用）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `member` (
+    `id`             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `store_id`       BIGINT        NOT NULL COMMENT '门店标识',
+    `phone`          VARCHAR(20)   NOT NULL COMMENT '手机号（11 位，同店唯一）',
+    `name`           VARCHAR(32)   NOT NULL COMMENT '会员姓名',
+    `balance`        DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '余额（元）',
+    `total_recharge` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '累计充值（元）',
+    `total_pay`      DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '累计净消费（元，退款回补同额回退）',
+    `status`         TINYINT       NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 停用',
+    `created_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '开卡时间',
+    `updated_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`        TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_member_store_phone` (`store_id`, `phone`),
+    KEY `idx_member_store_status` (`store_id`, `status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员';
+
+-- ---------------------------------------------------------------------------
+-- 16. member_transaction 会员余额流水（I-24：1 充值 2 消费 3 退款回补，金额恒为正数）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `member_transaction` (
+    `id`            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `store_id`      BIGINT        NOT NULL COMMENT '门店标识',
+    `member_id`     BIGINT        NOT NULL COMMENT '会员主键，关联 member.id',
+    `type`          TINYINT       NOT NULL COMMENT '流水类型：1 充值 2 消费 3 退款回补',
+    `amount`        DECIMAL(10,2) NOT NULL COMMENT '变动金额（正数，元）',
+    `balance_after` DECIMAL(10,2) NOT NULL COMMENT '变动后余额（元）',
+    `order_id`      BIGINT        NOT NULL DEFAULT 0 COMMENT '订单主键（消费/退款回补）',
+    `order_no`      VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '订单号快照',
+    `refund_no`     VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '退款单号快照（退款回补）',
+    `operator_id`   BIGINT        NOT NULL DEFAULT 0 COMMENT '操作人账号主键',
+    `operator_name` VARCHAR(32)   NOT NULL DEFAULT '' COMMENT '操作人姓名快照',
+    `remark`        VARCHAR(255)  NOT NULL DEFAULT '' COMMENT '备注',
+    `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+    `updated_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`       TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_mtx_member_created` (`member_id`, `created_at`),
+    KEY `idx_mtx_store_created` (`store_id`, `created_at`),
+    KEY `idx_mtx_order` (`order_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员余额流水';

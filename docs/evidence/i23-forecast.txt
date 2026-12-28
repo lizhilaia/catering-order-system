@@ -1,0 +1,61 @@
+[环境] S001.id=1 S002.id=2；服务端今日=2026-12-28；DB CURDATE()=2026-12-28
+PASS  服务端今日与 DB CURDATE() 一致 — server=2026-12-28 db=2026-12-28
+PASS  无令牌 → 401 — status=401 code=401
+PASS  收银员无 report:view → 403 — status=403 code=403
+PASS  店长不传 storeId → 200 且为本店 STORE 模式 — status=200 mode=STORE store=1
+PASS  店长传他店 → 403「无权访问其他门店的数据」 — status=403 message=无权访问其他门店的数据
+PASS  总部不传 storeId → 200 跨店汇总 ALL — mode=ALL storeId=null
+PASS  总部传 storeId → 200 单店下钻 STORE — mode=STORE store=1
+PASS  总部传不存在门店 → 404 — status=404 code=404
+PASS  days=0 → 4001 — status=400 code=4001
+PASS  days=15 → 4001 — status=400 code=4001
+PASS  days=abc → 4001 — status=400 code=4001
+PASS  days=-1 → 4001 — status=400 code=4001
+PASS  days=1 → 200 且 forecast 长度=1 — horizonDays=1 len=1
+PASS  days=3 → 200 且 forecast 长度=3 — horizonDays=3 len=3
+PASS  days=14 → 200 且 forecast 长度=14 — horizonDays=14 len=14
+PASS  响应文本无 NaN / Infinity / -0.00 — len=2119
+PASS  historyDays=14 且 history 14 天日期连续（今日-13 .. 今日） — len=14 first=2026-12-15 last=2026-12-28
+PASS  horizonDays=7 且 forecast 从明天起连续 7 天 — len=7 first=2026-12-29 last=2027-01-04
+PASS  模型名含「最小二乘线性回归」且参数齐全 — name=最小二乘线性回归 historyDays=14 backtestFitDays=11 backtestHoldoutDays=3
+[信息] 近 14 天有效历史天数=5；insufficient=false
+PASS  样本充足：insufficient=false 且 accuracy 非空、sampleDays=3 — insufficient=false accuracy={"mapeNetRevenue":null,"maeNetRevenue":0,"mapeOrderCount":null,"maeOrderCount":0,"sampleDays":3}
+PASS  MAPE 为 null 或非负数值、MAE 为非负数值 — mapeNet=null maeNet=0 mapeOrders=null maeOrders=0
+PASS  预测值非负（订单量 ≥ 0、净营业额 ≥ 0） — sample={"date":"2026-12-29","orderCount":0,"netRevenue":0}
+[临时门店] id=4 code=I23TMP12937（无任何订单，用于空态实测；结束删除）
+PASS  临时无订单门店 → 200、insufficient=true、accuracy=null、forecast 全 0（日期仍返回） — status=200 insufficient=true accuracy=null fc0={"date":"2026-12-29","orderCount":0,"netRevenue":0}
+[完成] HTTP 阶段 23 项，失败 0
+
+PASS  卡片副标题写明窗口「近 14 天 + 未来 7 天，独立于页面日期筛选」 — hint=近 14 天 + 未来 7 天，独立于页面日期筛选
+PASS  卡片写明算法名称与一句话说明 — algo=算法：最小二乘线性回归 — 最小二乘线性回归（零依赖确定性算法）：以窗口首日（今日-13）为 x=0、今日为 x=13、明天为 x=14，按指标对日序号拟合直线 ŷ = a + b·x；回测用前 11 天（x=0..10）拟合预测 x=11..13 对比真实值，最终预测用全部 14 天拟合外推 x=14 起；订单量四舍五入、净营业额保留 2 位，负值截断为 0。回测留出最近 3 天：MAE 在 3 天全量计算（缺数据日按 0），MAPE 只计真实值>0 的日期（百分数数值，2 位小数）。
+PASS  卡片写明有效历史样本天数与回测留出天数 — samples=有效历史样本 5 / 14 天（回测留出 3 天）
+PASS  卡片写明回测误差（MAPE / MAE 或「样本不足」） — accuracy=回测误差（留出 3 天）：MAPE —（回测期无成交） · MAE 0.00 元
+PASS  卡片写明「预测仅供参考，非真实经营数据」 — disclaimer=预测仅供参考，非真实经营数据
+PASS  有数据态渲染 SVG 且无空态 — hasSvg=true hasEmpty=false
+PASS  1366×768 宽度下无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  SVG 内全部 text 两两矩形不相交 — text=13 重叠=0
+PASS  图例在绘图区外且不相交 — legendIntersects=false
+PASS  历史实线 14 点 + 预测虚线 8 点（今日连接点 + 7 预测）且预测起点有标记 — historyPts=14 futurePts=8 startMarker=true
+PASS  数据点带原生 <title> 提示（不少于 21 个） — titles=22
+PASS  默认指标为净营业额 — metric=netRevenue
+[截图] shots-i23/i23-01-forecast-net.png
+PASS  切换「订单量」后图表刷新（data-metric=orderCount，误差单位切为「单」） — metric=orderCount accuracy=回测误差（留出 3 天）：MAPE —（回测期无成交） · MAE 0.00 单 y=0/1/2/2/3
+[截图] shots-i23/i23-02-forecast-orders.png
+PASS  总部视角门店下拉可选临时空态门店 — picked=true
+PASS  空态门店：显示「历史样本不足，暂不预测」且不渲染 SVG — scope=I23 预测空态门店 empty=历史样本不足，暂不预测 hasSvg=false
+PASS  空态下回测误差写「样本不足」且保留「仅供参考」 — accuracy=回测误差：样本不足 disclaimer=预测仅供参考，非真实经营数据
+[截图] shots-i23/i23-03-forecast-insufficient.png
+PASS  切回「全部门店（汇总）」后预测卡片随门店刷新 — backPicked=true scope=全部门店汇总 hasSvg=true
+[截图] shots-i23/i23-04-forecast-all-mode.png
+[完成] 浏览器阶段 17 项（HTTP 23 + 浏览器 17 = 合计 40），失败 0
+PASS  临时空态门店已清理（store 表剩余 0 行） — tmpId=4 remain=0
+
+[清理] 临时门店 id=4 删除后 store 表剩余行数=0
+
+=============== 汇总 ===============
+=============== 汇总：41 通过 / 0 失败（断言 41 条）===============
+
+=============== 清理后核对 ===============
+临时门店(I23TMP%)剩余=0
+演示门店数=2
+近14天有结账订单天数=5

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePosOrderStore } from '@/stores/posOrder'
+import { posOrderApi, type PosMemberLookup } from '@/api/posOrder'
 import { PAY_METHOD, PAY_METHODS, PAY_STATUS, payMethodLabel } from '@/constants/payment'
 import { ORDER_ITEM_STATUS, ORDER_STATUS } from '@/constants/orderStatus'
 import { useUserStore } from '@/stores/user'
@@ -70,6 +71,84 @@ const mockPending = computed(
   () => store.payment !== null && store.payment.status === PAY_STATUS.PENDING
 )
 
+// ---------------------------------------------------------------- 会员储值（I-24）
+
+/** 收银台选会员：只搜本店启用会员（GET /api/pos/member/lookup，最多 10 条）。 */
+const memberKeyword = ref('')
+const memberCandidates = ref<PosMemberLookup[]>([])
+const memberSearching = ref(false)
+const memberSearched = ref(false)
+const selectedMember = ref<PosMemberLookup | null>(null)
+
+/**
+ * 预计应收（仅用于判断「会员储值」是否可用，与后端 PosOrderService.computeDiscount 同口径）：
+ * 剔除赠送行 → 打折 → 抹零；最终金额仍以服务端重算为准。
+ */
+const estimatedPay = computed(() => {
+  const d = detail.value
+  if (!d) return 0
+  const active = d.items.filter((item) => item.status !== ORDER_ITEM_STATUS.REFUNDED)
+  const toCents = (v: number) => Math.round(Number(v) * 100)
+  const total = active.reduce((sum, item) => sum + toCents(item.amount), 0)
+  if (total <= 0) return 0
+  const giftIds = new Set(giftItemIds.value)
+  const gift = active
+    .filter((item) => giftIds.has(item.id))
+    .reduce((sum, item) => sum + toCents(item.amount), 0)
+  const percent = Number(discountPercent.value)
+  const rate = Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent / 100 : 1
+  const base = total - gift
+  const rateDiscount = Math.round(base * (1 - rate))
+  let pay = base - rateDiscount
+  if (roundOff.value) {
+    pay = Math.floor(pay / 100) * 100
+  }
+  return Math.max(pay, 0) / 100
+})
+
+/** 会员储值可选条件：已选会员且余额 ≥ 当前应收（含已填折扣/抹零后的预计应收）。 */
+const canUseMemberBalance = computed(
+  () => selectedMember.value !== null && selectedMember.value.balance >= estimatedPay.value
+)
+
+/** 未选会员或余额不足时的提示（「会员储值」此时禁用；最终以后端 4001 文案为准）。 */
+const memberBalanceHint = computed(() => {
+  if (!selectedMember.value) return '会员储值：请先搜索并选择本店会员'
+  if (selectedMember.value.balance < estimatedPay.value) {
+    return `会员储值不可用：会员余额 ¥${money(selectedMember.value.balance)} 低于当前应收 ¥${money(estimatedPay.value)}`
+  }
+  return ''
+})
+
+async function searchMember(): Promise<void> {
+  const kw = memberKeyword.value.trim()
+  memberSearched.value = true
+  if (!kw) {
+    memberCandidates.value = []
+    return
+  }
+  memberSearching.value = true
+  try {
+    memberCandidates.value = await posOrderApi.lookupMember(kw)
+  } catch {
+    memberCandidates.value = []
+  } finally {
+    memberSearching.value = false
+  }
+}
+
+function selectMember(candidate: PosMemberLookup): void {
+  selectedMember.value = candidate
+  memberCandidates.value = []
+}
+
+function clearMember(): void {
+  selectedMember.value = null
+  memberCandidates.value = []
+  memberKeyword.value = ''
+  memberSearched.value = false
+}
+
 function money(value: number | null | undefined): string {
   return Number(value ?? 0).toFixed(2)
 }
@@ -101,6 +180,7 @@ async function selectOrder(orderId: number): Promise<void> {
   mockPayNo.value = ''
   store.stopPolling()
   giftItemIds.value = []
+  clearMember()
   await store.loadOrder(orderId)
 }
 
@@ -133,11 +213,16 @@ async function settle(): Promise<void> {
     store.opError = '折扣请输入 1-100 的整数（100 表示不打折）'
     return
   }
+  if (method.value === PAY_METHOD.MEMBER_BALANCE && !selectedMember.value) {
+    store.opError = '请选择会员'
+    return
+  }
   const result = await store.settle(selected.value.id, {
     method: method.value,
     discountRate: percent === 100 ? undefined : percent / 100,
     giftItemIds: giftItemIds.value.length ? giftItemIds.value : undefined,
-    roundOff: roundOff.value
+    roundOff: roundOff.value,
+    memberId: method.value === PAY_METHOD.MEMBER_BALANCE ? selectedMember.value?.id : undefined
   })
   if (!result) {
     return
@@ -267,14 +352,69 @@ onUnmounted(() => {
 
       <aside class="right">
         <div class="side-head">结算</div>
+        <section class="member-box" data-testid="pos-member-box">
+          <div class="member-head">会员（会员储值用）</div>
+          <div class="member-search">
+            <el-input
+              v-model="memberKeyword"
+              size="large"
+              clearable
+              placeholder="会员手机号或姓名"
+              data-testid="pos-member-search"
+              @keyup.enter="searchMember"
+            />
+            <el-button
+              size="large"
+              :loading="memberSearching"
+              data-testid="pos-member-search-btn"
+              @click="searchMember"
+            >
+              搜索
+            </el-button>
+          </div>
+          <p
+            v-if="memberSearched && memberCandidates.length === 0 && !memberSearching && !selectedMember"
+            class="hint"
+            data-testid="pos-member-empty"
+          >
+            未找到本店启用会员
+          </p>
+          <ul v-if="memberCandidates.length > 0" class="member-list" data-testid="pos-member-candidates">
+            <li v-for="candidate in memberCandidates" :key="candidate.id">
+              <span class="member-name">{{ candidate.name }} · {{ candidate.phone }}</span>
+              <span class="member-balance">余额 ¥{{ money(candidate.balance) }}</span>
+              <el-button
+                link
+                type="primary"
+                :data-testid="`pos-member-pick-${candidate.id}`"
+                @click="selectMember(candidate)"
+              >
+                选择
+              </el-button>
+            </li>
+          </ul>
+          <div v-if="selectedMember" class="member-selected" data-testid="pos-member-selected">
+            <span>
+              {{ selectedMember.name }} · {{ selectedMember.phone }} · 余额 ¥{{ money(selectedMember.balance) }}
+            </span>
+            <el-button link type="warning" data-testid="pos-member-clear" @click="clearMember">清除</el-button>
+          </div>
+        </section>
+
         <el-radio-group v-model="method" size="large" class="methods" data-testid="pos-method-group">
-          <el-radio-button v-for="option in PAY_METHODS" :key="option.value" :value="option.value">
+          <el-radio-button
+            v-for="option in PAY_METHODS"
+            :key="option.value"
+            :value="option.value"
+            :disabled="option.value === PAY_METHOD.MEMBER_BALANCE && !canUseMemberBalance"
+          >
             {{ option.label }}
           </el-radio-button>
         </el-radio-group>
         <p class="hint">
           {{ PAY_METHODS.find((option) => option.value === method)?.hint }}
         </p>
+        <p v-if="memberBalanceHint" class="member-hint" data-testid="pos-member-hint">{{ memberBalanceHint }}</p>
 
         <label class="field">
           <span>整单折扣（%）</span>
@@ -607,6 +747,69 @@ onUnmounted(() => {
   line-height: 1.6;
 }
 
+/* ---- 会员储值（I-24） ---- */
+.member-box {
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--el-fill-color-lighter, #fafafa);
+}
+
+.member-head {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.member-search {
+  display: flex;
+  gap: 8px;
+}
+
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.member-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.member-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-balance {
+  color: var(--el-text-color-regular);
+}
+
+.member-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--status-success-fg, #2f9e44);
+}
+
+.member-hint {
+  margin: 0;
+  color: var(--status-warning-fg);
+  font-size: 12px;
+  line-height: 1.6;
+}
 @media (max-width: 900px) {
   .body {
     flex-direction: column;

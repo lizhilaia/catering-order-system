@@ -32,6 +32,8 @@ public class OperationLogService {
     public static final String OBJECT_SHIFT = "shift_record";
     /** 评价对象。 */
     public static final String OBJECT_REVIEW = "order_review";
+    /** 会员对象（I-24 开卡 / 充值 / 停用启用 / 余额支付 / 退款回补）。 */
+    public static final String OBJECT_MEMBER = "member";
 
     private final OperationLogMapper logMapper;
 
