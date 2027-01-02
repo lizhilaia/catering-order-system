@@ -719,6 +719,8 @@ Redis 快路：一个 Lua 脚本对 catering:stock:{storeId}:{skuId} 先全检�
 
 401 仍由 `api/request.ts` 自动重换令牌并重放（见 7.12.6），顾客感知不到。
 
+> I-25 注记：本轮不改顾客端下单链路；储值小票会员信息、订单管理历史补打与交班打印版式见 7.28。
+
 #### 7.13.6 本轮未做
 
 支付、WebSocket 推送（I-08）、优惠与会员抵扣、加菜（C-07 属 I-12）、拦截「本桌已有进行中订单」的重复开单——同桌只保证**并发提交**只成功一单（靠锁），非并发的第二单当前按普通下单处理。订单跟踪与状态时间轴已由 I-07 实现（见 7.14）。
@@ -773,6 +775,8 @@ Redis 快路：一个 Lua 脚本对 catering:stock:{storeId}:{skuId} 先全检�
 | `frontend-admin/src/router/index.ts`、`menus.ts` | 新增 `/admin/orders`（title 订单管理），菜单权限 `[admin:*, order:view]` |
 | `frontend-customer/src/pages/order-status/order-status.vue` | 时间轴 下单→接单→出餐→结账；`onShow` 起 5 秒轮询，轮询到终态(3/4/5)与 `onHide`/`onUnload` 停止；支持下拉刷新 |
 | `frontend-customer/src/api/customer.ts` | `fetchOrder(orderNo)` 与订单类型；401 仍由 `request.ts` 自动重换令牌 |
+
+> I-25 注记：订单管理操作列在「详情」旁新增「补打小票」（只读跳转 `/pos/receipt/{id}`，不带 `auto=1`，可见性纯函数 `canReprintReceipt`，操作列宽 100→160，见 7.28.2）；后端列表/详情/导出接口与权限码未改。
 
 #### 7.14.5 本轮未做
 
@@ -1264,7 +1268,7 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
   （后端无 zxing/qrcode，`/qr-code` 返回内容字符串；前端 `qrcode` 依赖仅用于桌台二维码）。
   因此本轮同样只展示 `MOCKPAY:<payNo>` 文本，不生成可扫码图片、不含任何真实支付链接；
   I-16 素材盘点时再决定是否补渲染（需新增依赖，需单独批准）。
-- **会员储值（I-24）**：`method=5` 为即时支付，结算同事务扣减会员余额后直接落 `payment_record(status=1)`，**不走模拟支付单与回调 mock**（`PaymentMethod.MEMBER_BALANCE.isImmediate()=true`）；仅支持整单余额支付，不支持组合支付。
+- **会员储值（I-24）**：`method=5` 为即时支付，结算同事务扣减会员余额后直接落 `payment_record(status=1)`，**不走模拟支付单与回调 mock**（`PaymentMethod.MEMBER_BALANCE.isImmediate()=true`）；仅支持整单余额支付，不支持组合支付。I-25 起储值单小票在服务端补 `memberPhoneMasked` / `memberBalanceAfter` 两字段（见 7.28.1）。
 
 #### 7.20.6 库存口径 A 的落地（已裁决）
 
@@ -1379,6 +1383,7 @@ I-08 的「推送失败不补发」不变；补齐一律走增量拉取。**不�
 #### 7.21.5 58mm 排版与打印预览
 
 - `@page { size: 58mm auto; margin: 0 }`，由小票页挂载时动态注入、卸载时移除，不污染其他页面打印。
+  - **I-25 修正**：文件底部非 scoped `<style>` 的静态 `@page` 已删除（原先会常驻文档）；且实测 Chromium 丢弃非法的 `size: 58mm auto`（回退 Letter 612pt），动态声明改为合法的 `@page { size: 58mm 297mm; margin: 0 }`（PDF 页宽 163.92pt），详见 7.28.3。
 - 32 列/行口径：`width: 58mm`、`padding: 2mm`、`font: 10px Consolas/'Courier New'/monospace`；
   单字符约 5.5px，32 字符约 46.6mm，落在约 54mm 可打印宽度内。
 - 明细两行：第 1 行菜名/规格 `word-break: break-all` 自动换行；第 2 行 `flex space-between`，
@@ -1486,6 +1491,7 @@ doc1 4.6 的「可选云打印服务」在本项目中不选；该表要求「�
 - 交班写入后用**独立新事务**（REQUIRES_NEW）重新查库，逐项比较：相等 `matched=true`；
   不相等只 warn 并在报表显示两组数值，**不让交班失败**。
 - 交班报表打印复用 I-13 的 `window.print` 与三态；打印记录写 `operation_log`（action「打印交班报表」）。
+- I-25 修正打印版式：交班页挂载 `body.shift-printing` 并动态注入 `@page { size: A4 portrait; margin: 10mm; }`，`@media print` 隐藏 `.shell-aside` / `.shell-header`，只输出 A4 报表（见 7.28.3）。
 
 #### 7.22.6 4004 句式族
 
@@ -1774,6 +1780,55 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 
 - 不做顾客端自助注册/余额查询；不做组合支付（仅整单余额支付）；不做充值赠送、积分、等级、优惠券、库存预警；不接真实支付通道；不做跨店通用会员（会员按门店隔离）；不提供会员删除接口（只停用）；不做余额提现。
 - `demo_data.sql` 不预置会员：演示现场开卡（或由脚本自建自清）；`shift_record` 不加列；`ReportService` 不改。
+### 7.28 I-25 储值小票信息补全、历史小票补打与交班对账打印版式修正
+
+> 依据：导师意见④「可增加扫码点餐、会员储值、小票打印与对账等服务性功能」。核查确认扫码点餐（I-05/I-06）、小票打印主体（I-13：58mm 小票、三态上报、打印/重打日志、待清台补打最近一张）、交班对账主体（I-14：交班汇总、落库 vs 实时核对 `matched`、交班打印上报）与会员储值（I-24）均已上线；本轮只修真实缺口与版式缺陷，不重复建设，**零 DDL、零新权限码**。
+
+#### 7.28.1 储值消费小票补会员信息（后端）
+
+- `PosReceiptVO` 末尾新增两个可空字段：`String memberPhoneMasked`、`BigDecimal memberBalanceAfter`（`record` 现有构造点仅 `PosReceiptService.receipt` 一处，无测试直接 `new`）。
+- `PosReceiptService.receipt`：仅当已支付记录 `paid != null` 且 `paid.method == PaymentMethod.MEMBER_BALANCE(5)` 时查询消费流水——`member_transaction` 中 `store_id=本店`、`order_id=本订单`、`type=2`（消费）、`deleted=0`，按 `id DESC LIMIT 1`：
+  - 查到流水：`memberBalanceAfter = balance_after`（money 2 位小数；是该笔消费后的历史快照，不随后续消费变化）；再按流水 `member_id` 查同店未删除 `member`，`phone` 非空时按掩码规则：11 位 → 前 3 位 + `****` + 后 4 位（如 `199****4391`）；非 11 位非空 → 统一 `****`。
+  - 查不到 `type=2` 消费流水，或查不到对应会员 / 手机号为空：对应字段置 `null`，`log.warn` 记录 `orderNo/storeId`，小票仍正常返回 200（只读预览不做强一致阻断），**绝不抛 5000**。
+  - `method != 5`（微信/支付宝/现金/银行卡）：两字段固定 `null`，不查询会员表。
+- 既有契约全部保持不变：仅 `status=3` 可打（4004）、`order:settle`、总部 403、他店 403、404、`storeId` 参数/头 4001、`mockPayment` 仍只对微信/支付宝为 true、预览不计 `printCount`。
+
+#### 7.28.2 小票前端展示与历史补打入口
+
+- `PosReceipt.vue`：在「支付方式」行下方、「收银员」行上方，仅 `receipt.paymentMethod === PAY_METHOD.MEMBER_BALANCE` 且对应字段非空时追加两行（**两行各自独立判空**，不互相绑定）：
+  - 会员卡号：`data-testid="pos-receipt-member-phone"`（`memberPhoneMasked` 为 null 时不渲染该行）；
+  - 消费后余额：`¥xx.xx`（`data-testid="pos-receipt-member-balance"`，`memberBalanceAfter` 为 null 时不渲染该行）。
+  - 非储值订单两行都不渲染；不改变既有 58mm 版式、`data-testid` 和打印逻辑。
+- 订单管理 `OrderList.vue` 操作列在「详情」旁新增「补打小票」（`data-testid="reprint-receipt-btn"` + 行级 `reprint-receipt-${row.id}`），操作列宽度 100→160，保证 1366×768 无横向滚动。
+  - 可见性抽为纯函数 `canReprintReceipt({ isHq, canSettle }, rowStatus)`（`constants/receipt.ts`，不 import pinia）：`rowStatus === 3 && !isHq && canSettle`；`OrderList.vue` 调用时传 `{ isHq: userStore.isHq, canSettle: userStore.can(PERMISSIONS.ORDER_SETTLE) }`。
+  - 点击 `router.push('/pos/receipt/' + row.id)`，**不带 `auto=1`**，不自动弹打印对话框，进入小票页后由用户点「打印小票 / 重打小票」；只是只读跳转，不改订单状态、不放状态变更按钮；后端 OrderList/详情/导出接口与权限码零改动。
+  - 收银员角色（CASHIER）同样可见「订单管理」（菜单权限 `order:view` 最小角色 CASHIER）且拥有 `order:settle`，对本店已结账订单可见并可用「补打小票」；跨店/总部边界仍由后端兜底（总部访问小票 403、他店 403、带 `storeId` 参数/头 4001）。
+
+#### 7.28.3 打印版式两处真实缺陷：根因与修法
+
+- **小票 `@page` 残留与非法尺寸**：
+  - 根因一：`PosReceipt.vue` 除 `onMounted` 动态注入 / `onUnmounted` 移除的 `pageStyle` 外，文件底部非 scoped `<style>` 还写了一段静态 `@page { size: 58mm auto; margin: 0; }`；Vite/SFC 样式加载后常驻文档，离开小票页也不消失。修法：删除静态 `@page`（保留非 scoped `@media print` 的 `body.receipt-printing` 规则），动态注入/卸载移除逻辑不变。
+  - 根因二（实测发现）：Chromium 会丢弃非法的 `size: 58mm auto` 声明（CSSOM 中 `@page` 仅剩 `margin: 0px`，`Page.printToPDF` 回退 Letter 612pt）。修法：动态 `pageStyle` 改为合法 `@page { size: 58mm 297mm; margin: 0; }`（宽保持热敏 58mm，PDF MediaBox 宽 163.92pt）。
+- **交班对账打印未隐藏应用壳层**：
+  - 根因：`ShiftPanel.vue` 自身顶栏/按钮带 `.no-print`，但 `@media print` 只有 `.no-print{display:none}`、`.pos-shift-page{padding:0}`、`.card{...}`，未隐藏 `App.vue` 壳层的 `.shell-aside` / `.shell-header`，打印会带出侧栏与顶栏。
+  - 修法：挂载时给 `document.body` 加 `shift-printing` 并动态注入 `@page { size: A4 portrait; margin: 10mm; }`，卸载时移除 class 与该 `<style>`；非 scoped `@media print` 在 `body.shift-printing` 作用域下隐藏 `.shell-aside` / `.shell-header`（`display:none !important`）、重置 `.shell-main` / `.shell-content` 的 margin/padding/width、保留 `.no-print`；核对结果标签打印时黑字加粗 + 黑色边框（黑白打印可读，不只靠颜色）；「打印交班报表」按钮与三态 print-log 上报复用既有逻辑，不改后端 `PosShiftController` / `PosShiftService` / printLog。
+  - CDP 硬验收：`Emulation.setEmulatedMedia({media:'print'})` 下壳层 `display=none`、报表容器可见、核对「一致」标签 `font-weight:700` + 黑色边框；`Page.printToPDF({printBackground:true, preferCSSPageSize:true})` 导出交班 PDF 页宽 594.96pt（A4）、小票 PDF 页宽 163.92pt（58mm）。
+
+#### 7.28.4 测试与证据
+
+- 后端 `PosReceiptTest` 12→16 条：储值单返回 `method=5`、11 位掩码、`memberBalanceAfter` 取本单消费流水 `balance_after`（后续消费不改写历史值）；现金/微信两字段 null；`method=5` 无 `type=2` 流水仍 200 两字段 null 不抛 5000；非 11 位掩码 `****` 且会员缺失时仅卡号 null、余额仍取流水。全量 `clean test` **282/282**，真编译 221 主源码 + 28 测试源码，`BUILD SUCCESS`（`docs/evidence/i21-backend-test.txt`）。
+- 前端新增 `frontend-admin/tests/receipt.spec.ts` 4 条（`canReprintReceipt` 状态/角色矩阵）；admin `type-check` EXIT=0、vitest **5 文件 22 用例**通过、`build` EXIT=0；customer `type-check` / `build:h5` / `build:mp-weixin` 全 EXIT=0（`docs/evidence/i21-frontend-check.txt`）。
+- dev 实测 `node docs/evidence/scripts/i25-receipt-check.mjs` → `docs/evidence/i25-receipt.txt` **60/60 通过**，截图与 PDF 共 8 个在 `docs/evidence/shots-i25/`（`order-management-reprint.png`、`receipt-member-reprint.png`、`receipt-reprint-count.png`、`receipt-cash-no-member.png`、`cashier-orders-reprint.png`、`shift-print-preview.png`、`shift-report.pdf`、`receipt-58mm.pdf`）：A 组储值单 pay=15、余额 100→85、小票 `199****4391` / 85.00，现金单两字段 null；B 组店长/收银员补打入口、不带 auto、打印/重打页脚与服务端 printCount=1/2 一致、非 3 状态无按钮；C 组 @page 无 58mm 残留、A4 594.96pt / 58mm 163.92pt；D 组 16 表行数快照与桌台状态一致、残留 `0/0/0/0/0/0/0/0`。
+- 图表：`docs/diagrams/19-receipt-shift-print.mmd` → `rendered/19-receipt-shift-print.svg`（236,063 字节，EXIT=0，无 error 节点）。
+
+#### 7.28.5 本轮未做（红线）
+
+- 零 DDL：不改 `sql/schema.sql`、`sql/reset_dev.sql`、`sql/init_data.sql`、`sql/demo_data.sql`，不新建表/不加列，不碰 `shift_record` 结构。
+- 不推翻 I-13 小票状态契约：已退款(5)/已取消(4)/未结账订单仍不允许打小票（4004），不做退款小票、不做部分退款小票。
+- 不做热敏打印机硬件直连、USB/串口/ESC-POS、真实税控发票；不接真实支付通道。
+- 不做交班对账单 CSV 新导出接口、不做财务级对账、不做日结跨班次汇总新报表；不改菜单结构与权限码（`docs/permissions.md` 权限矩阵不变，无新增 member/order 权限点）。
+- 不改 `PosMemberService.pay/refund` 资金逻辑与 `PosShiftService.summarize` 汇总口径，不改 `report/summary`。
+
 ## 8. 常见问题
 
 | 现象 | 处理 |
@@ -1822,6 +1877,7 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 | 报表指标口径 | `docs/diagrams/16-report-metrics.mmd` | 已实现（I-15；订单 / 支付 / 退款 / 明细 → 指标 + 两条恒等式） |
 | 销量预测方法 | `docs/diagrams/17-forecast-method.mmd` | 已实现（I-23；数据来源 → 日聚合 → 最小二乘回归 → 回测 → 输出与边界） |
 | 会员储值闭环 | `docs/diagrams/18-member-balance-flow.mmd` | 已实现（I-24；开卡 → 模拟充值 → 余额支付 → 退款回补 → 交班/报表；含未做边界） |
+| 储值小票与交班打印版式 | `docs/diagrams/19-receipt-shift-print.mmd` | 已实现（I-25；储值小票会员信息与降级 → 打印三态 → 订单管理补打 → 交班核对与 A4/58mm 打印版式） |
 
 渲染（不写入任何 package.json，用 npx 临时执行）：
 

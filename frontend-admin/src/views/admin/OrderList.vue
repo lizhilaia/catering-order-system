@@ -3,6 +3,7 @@ import PageShell from '@/components/PageShell.vue'
 import { Tickets } from '@element-plus/icons-vue'
 
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { storeApi, type StoreVO } from '@/api/store'
 import {
@@ -16,8 +17,11 @@ import {
 } from '@/api/order'
 import { ORDER_STATUS_LIST, orderItemStatusType, orderStatusMeta } from '@/constants/orderStatus'
 import { useUserStore } from '@/stores/user'
+import { PERMISSIONS } from '@/auth/perms'
+import { canReprintReceipt } from '@/constants/receipt'
 
 const userStore = useUserStore()
+const router = useRouter()
 const canSwitchStore = computed(() => userStore.isHq)
 
 const loading = ref(false)
@@ -91,6 +95,19 @@ function reset() {
   dateRange.value = [today(), today()]
   pageNum.value = 1
   load()
+}
+
+/** 补打小票（I-25）：只读跳转已有小票页，不带 auto 参数、不自动弹打印对话框。 */
+function reprintReceipt(row: AdminOrderRow): void {
+  router.push(`/pos/receipt/${row.id}`)
+}
+
+/** 可见性由纯函数判定（constants/receipt.ts），此处只提供当前用户与行状态。 */
+function canReprint(row: AdminOrderRow): boolean {
+  return canReprintReceipt(
+    { isHq: userStore.isHq, canSettle: userStore.can(PERMISSIONS.ORDER_SETTLE) },
+    row.status
+  )
 }
 
 async function openDetail(row: AdminOrderRow) {
@@ -176,9 +193,19 @@ onMounted(async () => {
       <el-table-column label="下单时间" width="190">
         <template #default="{ row }">{{ formatOrderTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="100" fixed="right">
+      <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row as AdminOrderRow)">详情</el-button>
+          <span v-if="canReprint(row as AdminOrderRow)" :data-testid="`reprint-receipt-${row.id}`">
+            <el-button
+              link
+              type="primary"
+              data-testid="reprint-receipt-btn"
+              @click="reprintReceipt(row as AdminOrderRow)"
+            >
+              补打小票
+            </el-button>
+          </span>
         </template>
       </el-table-column>
     </el-table>
@@ -194,7 +221,8 @@ onMounted(async () => {
       @size-change="search"
     />
 
-    <!-- 详情只做展示：接单、出餐、结算分属 I-09 与 I-12，这里不放任何状态按钮 -->
+    <!-- 详情只做展示：接单、出餐、结算分属 I-09 与 I-12，这里不放任何状态按钮；
+         补打小票为只读跳转已有小票页，不改订单状态、不放状态变更按钮 -->
     <el-drawer v-model="drawerVisible" title="订单详情" size="720px" data-testid="detail-drawer">
       <div v-loading="detailLoading" class="drawer-body">
         <template v-if="detail">

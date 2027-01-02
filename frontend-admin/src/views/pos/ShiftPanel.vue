@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useShiftStore } from '@/stores/shift'
 import { SHIFT_STATUS } from '@/constants/shift'
@@ -28,8 +28,20 @@ const methods = computed(() => store.report?.methods ?? [])
 const check = computed(() => store.report?.check ?? null)
 const isOpen = computed(() => shift.value?.status === SHIFT_STATUS.OPEN)
 
+let pageStyle: HTMLStyleElement | null = null
+
 onMounted(() => {
+  document.body.classList.add('shift-printing')
+  pageStyle = document.createElement('style')
+  pageStyle.textContent = '@page { size: A4 portrait; margin: 10mm; }'
+  document.head.appendChild(pageStyle)
   void store.load()
+})
+
+onUnmounted(() => {
+  document.body.classList.remove('shift-printing')
+  pageStyle?.remove()
+  pageStyle = null
 })
 
 function money(value: number | null | undefined): string {
@@ -241,5 +253,47 @@ if (import.meta.env.DEV) {
   .no-print { display: none !important; }
   .pos-shift-page { padding: 0; }
   .card { border: none; padding: 0; }
+}
+</style>
+
+<style>
+/* I-25 交班对账打印版式：仅在 ShiftPanel 挂载期间（body.shift-printing）生效，避免影响其他页面壳层。 */
+@media print {
+  body.shift-printing .shell-aside,
+  body.shift-printing .shell-header {
+    display: none !important;
+  }
+
+  body.shift-printing .shell-main,
+  body.shift-printing .shell-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+  }
+
+  body.shift-printing {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.shift-printing .pos-shift-page,
+  body.shift-printing .card,
+  body.shift-printing .card * {
+    color: #000 !important;
+  }
+
+  /* 核对结果黑白打印可读：文字加粗 + 黑色边框，不只靠颜色区分 */
+  body.shift-printing .check-tag {
+    color: #000 !important;
+    background: #fff !important;
+    border: 1px solid #000 !important;
+    font-weight: 700 !important;
+  }
+
+  body.shift-printing .hint {
+    color: #333 !important;
+  }
 }
 </style>

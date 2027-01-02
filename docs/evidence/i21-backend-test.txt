@@ -62,8 +62,8 @@
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
 [INFO] Running com.catering.AccountManagementTest
-22:24:00.826 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.catering.AccountManagementTest]: AccountManagementTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-22:24:00.962 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.catering.CateringApplication for test class com.catering.AccountManagementTest
+20:59:22.091 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.catering.AccountManagementTest]: AccountManagementTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+20:59:22.261 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.catering.CateringApplication for test class com.catering.AccountManagementTest
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -74,32 +74,32 @@
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:04.514+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:04.516+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:04.516+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+2027-01-02T20:59:26.494+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T20:59:26.496+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T20:59:26.497+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
 mvnw.cmd : Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future rele
 ases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.
 io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
-所在位置 行:1 字符: 816
-+ ... stics.Stopwatch]::StartNew(); & .\mvnw.cmd -o clean test 2>&1 | Out-F ...
+所在位置 行:1 字符: 112
++ ... :TEMP 'i25-backend-test.txt'; & .\mvnw.cmd -o clean test 2>&1 | Out-F ...
 +                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (Mockito is curr...ockito.html#0.3:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
-OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has bee
-n appended
 WARNING: A Java agent has been loaded dynamically (C:\Users\abstract\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17
 .8\byte-buddy-agent-1.17.8.jar)
 WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
 WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
 WARNING: Dynamic loading of agents will be disallowed by default in a future release
-2026-12-28T22:24:06.380+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=m02_reset_726002
-2026-12-28T22:24:06.496+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号不存在 username=m02_nobody_713003
-2026-12-28T22:24:06.561+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=m02_msg_891001
-2026-12-28T22:24:06.625+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号已停用 username=m02_msg_891001
-2026-12-28T22:24:06.689+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号角色未配置或已停用 username=m02_ghostrole_394002 roleCode=M02_GHOST_ROLE
-2026-12-28T22:24:07.676+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号已停用 username=m02_live_72002
-[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.428 s -- in com.catering.AccountManagementTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has bee
+n appended
+2027-01-02T20:59:28.766+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=m02_reset_605002
+2027-01-02T20:59:28.887+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号不存在 username=m02_nobody_22003
+2027-01-02T20:59:28.950+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=m02_msg_959001
+2027-01-02T20:59:29.018+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号已停用 username=m02_msg_959001
+2027-01-02T20:59:29.086+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号角色未配置或已停用 username=m02_ghostrole_716002 roleCode=M02_GHOST_ROLE
+2027-01-02T20:59:30.246+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：账号已停用 username=m02_live_253002
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.947 s -- in com.catering.AccountManagementTest
 [INFO] Running com.catering.CateringApplicationTests
 
   .   ____          _            __ _ _
@@ -111,24 +111,24 @@ WARNING: Dynamic loading of agents will be disallowed by default in a future rel
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:09.942+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:09.942+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:09.942+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.826 s -- in com.catering.CateringApplicationTests
+2027-01-02T20:59:32.822+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T20:59:32.822+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T20:59:32.823+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.954 s -- in com.catering.CateringApplicationTests
 [INFO] Running com.catering.CustomerBrowsingTest
-2026-12-28T22:24:10.921+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.DishCacheService    : 菜品缓存读取失败，降级直查数据库 key=catering:customer:dish:1:0 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerDishVO>` from Object value (token `JsonToken.START_OBJECT`)
+2027-01-02T20:59:33.901+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.DishCacheService    : 菜品缓存读取失败，降级直查数据库 key=catering:customer:dish:1:0 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerDishVO>` from Object value (token `JsonToken.START_OBJECT`)
  at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1]
-2026-12-28T22:24:10.928+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.DishCacheService    : 菜品缓存读取失败，降级直查数据库 key=catering:customer:cat:1 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerCategoryVO>` from Object value (token `JsonToken.START_OBJECT`)
+2027-01-02T20:59:33.910+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.DishCacheService    : 菜品缓存读取失败，降级直查数据库 key=catering:customer:cat:1 err=com.fasterxml.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<com.catering.dto.CustomerCategoryVO>` from Object value (token `JsonToken.START_OBJECT`)
  at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1]
-2026-12-28T22:24:12.398+08:00  WARN 8028 --- [catering-backend] [           main] c.catering.service.CustomerDishService   : 顾客端菜品超过上限，已截断 storeId=1 categoryId=241 上限=500
-2026-12-28T22:24:12.669+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求签名校验失败 storeId=1 tableId=1108
-2026-12-28T22:24:12.672+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求的桌台与门店不匹配 storeId=999999 tableId=1108
-2026-12-28T22:24:12.674+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求的桌台与门店不匹配 storeId=1 tableId=999999
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.069 s -- in com.catering.CustomerBrowsingTest
+2027-01-02T20:59:35.667+08:00  WARN 18480 --- [catering-backend] [           main] c.catering.service.CustomerDishService   : 顾客端菜品超过上限，已截断 storeId=1 categoryId=333 上限=500
+2027-01-02T20:59:35.958+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求签名校验失败 storeId=1 tableId=1719
+2027-01-02T20:59:35.960+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求的桌台与门店不匹配 storeId=999999 tableId=1719
+2027-01-02T20:59:35.962+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.GuestTokenService   : 访客令牌请求的桌台与门店不匹配 storeId=1 tableId=999999
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.500 s -- in com.catering.CustomerBrowsingTest
 [INFO] Running com.catering.DishDomainTest
-[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.881 s -- in com.catering.DishDomainTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.365 s -- in com.catering.DishDomainTest
 [INFO] Running com.catering.DishTemplateTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.924 s -- in com.catering.DishTemplateTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.132 s -- in com.catering.DishTemplateTest
 [INFO] Running com.catering.ErrorContractTest
 
   .   ____          _            __ _ _
@@ -140,11 +140,11 @@ WARNING: Dynamic loading of agents will be disallowed by default in a future rel
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:16.407+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:16.407+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:16.407+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
-2026-12-28T22:24:16.617+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=admin
-2026-12-28T22:24:16.685+08:00 ERROR 8028 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : 未捕获异常
+2027-01-02T20:59:40.692+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T20:59:40.693+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T20:59:40.693+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+2027-01-02T20:59:40.934+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.UserService         : 登录失败：密码不匹配 username=admin
+2027-01-02T20:59:41.009+08:00 ERROR 18480 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : 未捕获异常
 
 java.lang.IllegalStateException: deliberate
 	at com.catering.ErrorContractTest$BoomController.boom(ErrorContractTest.java:42) ~[test-classes/:na]
@@ -260,12 +260,12 @@ java.lang.IllegalStateException: deliberate
 	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
 	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
 
-2026-12-28T22:24:16.829+08:00  WARN 8028 --- [catering-backend] [           main] o.s.web.servlet.PageNotFound             : No mapping for GET /api/not-exist
-2026-12-28T22:24:16.830+08:00  WARN 8028 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : 未匹配到接口：GET /api/not-exist
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.005 s -- in com.catering.ErrorContractTest
+2027-01-02T20:59:41.182+08:00  WARN 18480 --- [catering-backend] [           main] o.s.web.servlet.PageNotFound             : No mapping for GET /api/not-exist
+2027-01-02T20:59:41.182+08:00  WARN 18480 --- [catering-backend] [           main] c.c.common.GlobalExceptionHandler        : 未匹配到接口：GET /api/not-exist
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.353 s -- in com.catering.ErrorContractTest
 [INFO] Running com.catering.KdsIncrementalTest
-2026-12-28T22:24:17.924+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.KdsOrderService     : 后厨增量命中超过上限 200，返回 hasMore=true 由前端回退整表 storeId=1676 since=1798467857000
-[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.753 s -- in com.catering.KdsIncrementalTest
+2027-01-02T20:59:42.396+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.KdsOrderService     : 后厨增量命中超过上限 200，返回 hasMore=true 由前端回退整表 storeId=2660 since=1798894781000
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.952 s -- in com.catering.KdsIncrementalTest
 [INFO] Running com.catering.KdsOrderTest
 
   .   ____          _            __ _ _
@@ -277,41 +277,43 @@ java.lang.IllegalStateException: deliberate
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:19.952+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:19.953+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:19.953+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.267 s -- in com.catering.KdsOrderTest
+2027-01-02T20:59:44.913+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T20:59:44.913+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T20:59:44.913+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.015 s -- in com.catering.KdsOrderTest
 [INFO] Running com.catering.KdsTicketTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.771 s -- in com.catering.KdsTicketTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.988 s -- in com.catering.KdsTicketTest
 [INFO] Running com.catering.MemberSettleTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.968 s -- in com.catering.MemberSettleTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.564 s -- in com.catering.MemberSettleTest
 [INFO] Running com.catering.MemberTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.048 s -- in com.catering.MemberTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.358 s -- in com.catering.MemberTest
 [INFO] Running com.catering.OrderCreationTest
-2026-12-28T22:24:30.464+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=1747 请求=[3409] 命中=[]
-2026-12-28T22:24:30.476+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=1747 请求=[3410] 命中=[]
-2026-12-28T22:24:30.494+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=1747 请求=[3411] 命中=[]
-2026-12-28T22:24:30.561+08:00  WARN 8028 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : 库存预扣不足 storeId=1748 skuId=442 需要=2 标签=水煮鱼-141100/默认
-2026-12-28T22:24:30.757+08:00  WARN 8028 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : 库存预扣不足 storeId=1751 skuId=445 需要=1 标签=售罄菜-496500/默认
-[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.308 s -- in com.catering.OrderCreationTest
+2027-01-02T20:59:57.064+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=2731 请求=[5072] 命中=[]
+2027-01-02T20:59:57.078+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=2731 请求=[5073] 命中=[]
+2027-01-02T20:59:57.104+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.OrderService        : 下单包含不可售菜品 storeId=2731 请求=[5074] 命中=[]
+2027-01-02T20:59:57.183+08:00  WARN 18480 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : 库存预扣不足 storeId=2732 skuId=613 需要=2 标签=水煮鱼-423700/默认
+2027-01-02T20:59:57.387+08:00  WARN 18480 --- [catering-backend] [           main] c.c.service.StockPreDeductService        : 库存预扣不足 storeId=2735 skuId=616 需要=1 标签=售罄菜-840000/默认
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.544 s -- in com.catering.OrderCreationTest
 [INFO] Running com.catering.OrderQueryTest
-[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.560 s -- in com.catering.OrderQueryTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.759 s -- in com.catering.OrderQueryTest
 [INFO] Running com.catering.OrderReviewTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.549 s -- in com.catering.OrderReviewTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.694 s -- in com.catering.OrderReviewTest
 [INFO] Running com.catering.PaymentCallbackTest
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.314 s -- in com.catering.PaymentCallbackTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.393 s -- in com.catering.PaymentCallbackTest
 [INFO] Running com.catering.PosOrderTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.469 s -- in com.catering.PosOrderTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.803 s -- in com.catering.PosOrderTest
 [INFO] Running com.catering.PosReceiptTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.541 s -- in com.catering.PosReceiptTest
+2027-01-02T21:00:03.680+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.PosReceiptService   : 小票会员信息降级：储值订单缺少消费流水 storeId=2788 orderId=4294 orderNo=S13202701020005
+2027-01-02T21:00:05.400+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.service.PosReceiptService   : 小票会员信息降级：消费流水对应会员缺失或手机号为空 storeId=2801 orderId=4308 orderNo=S13202701020035 memberId=9999999
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.291 s -- in com.catering.PosReceiptTest
 [INFO] Running com.catering.PosRefundTest
-[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.314 s -- in com.catering.PosRefundTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.788 s -- in com.catering.PosRefundTest
 [INFO] Running com.catering.PosSettleTest
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.699 s -- in com.catering.PosSettleTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.009 s -- in com.catering.PosSettleTest
 [INFO] Running com.catering.PosShiftTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.931 s -- in com.catering.PosShiftTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.044 s -- in com.catering.PosShiftTest
 [INFO] Running com.catering.PosTableTest
-[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.925 s -- in com.catering.PosTableTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.083 s -- in com.catering.PosTableTest
 [INFO] Running com.catering.PushChannelTest
 
   .   ____          _            __ _ _
@@ -323,27 +325,27 @@ java.lang.IllegalStateException: deliberate
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:49.286+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:49.286+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:49.286+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
-2026-12-28T22:24:49.419+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-2] com.catering.security.JwtUtil            : 非法令牌：JWT strings must contain exactly 2 period characters. Found: 0
-2026-12-28T22:24:49.419+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-2] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=177ef517-168c-4467-898d-6cf01ce9d28a userId=null 声明storeId=1869 reason=令牌无效
-2026-12-28T22:24:49.427+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=18423419-60a5-4c8e-9da9-bcdeecc0465d userId=null 声明storeId=1869 reason=访客令牌不可用于推送通道
-2026-12-28T22:24:49.432+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-8] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=b8d4fcfd-6015-4bd1-a087-b30ed874c7da userId=1 声明storeId=0 reason=总部账号本轮不支持推送订阅
-2026-12-28T22:24:49.437+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=c4aa7f75-ad67-400f-b405-daa27edd4577 userId=2435 声明storeId=1870 reason=门店与账号不一致
-2026-12-28T22:24:49.440+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-4] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=f0630274-13ba-4e01-b90e-f06dd4954861 userId=null 声明storeId=null reason=缺少令牌
-2026-12-28T22:24:49.443+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-7] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=f7eec7f9-7eb7-4bac-b58c-9cb0e2b7687c userId=null 声明storeId=null reason=缺少 storeId
-2026-12-28T22:24:56.176+08:00  WARN 8028 --- [catering-backend] [   push-sched-2] com.catering.push.PushWebSocketHandler   : WS 未在 5 秒内完成 AUTH，服务端主动关闭 sessionId=948c973b-491a-41e9-9f08-a8e58b24300f
-2026-12-28T22:24:56.273+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS 消息超长，关闭连接 sessionId=eba7435e-f777-463e-ad61-e0fc1c8a8fce 字节=90000 上限=65536
-2026-12-28T22:24:56.311+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-4] com.catering.push.PushWebSocketHandler   : 已鉴权会话再次收到 AUTH，立即关闭 sessionId=9bd8106f-fd0b-4f77-86c9-e5b8498138c3 userId=2449 storeId=1883
-2026-12-28T22:24:56.385+08:00  WARN 8028 --- [catering-backend] [o-auto-1-exec-6] com.catering.push.PushWebSocketHandler   : 未鉴权会话收到 NEW_ORDER，忽略并继续等待 AUTH sessionId=2025a221-8a10-4291-9132-fa74dcfefc81
-2026-12-28T22:24:57.425+08:00  WARN 8028 --- [catering-backend] [-auto-1-exec-10] com.catering.push.PushWebSocketHandler   : WS 非法 JSON，关闭连接 sessionId=9c160fbd-4aca-4c48-ae40-d2e6f27094ab err=com.fasterxml.jackson.core.JsonParseException: Unexpected character ('这' (code 36825 / 0x8fd9)): was expecting double-quote to start field name
+2027-01-02T21:00:18.760+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T21:00:18.760+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T21:00:18.760+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+2027-01-02T21:00:18.928+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-2] com.catering.security.JwtUtil            : 非法令牌：JWT strings must contain exactly 2 period characters. Found: 0
+2027-01-02T21:00:18.928+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-2] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=eca84145-0450-4fc9-9ac7-a9c3c3761b94 userId=null 声明storeId=2857 reason=令牌无效
+2027-01-02T21:00:18.939+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=8e7316ee-e52f-4929-9d97-361fc7fd02c9 userId=null 声明storeId=2857 reason=访客令牌不可用于推送通道
+2027-01-02T21:00:18.946+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-6] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=f038e98f-25a4-4674-9909-f027fd9e6f1a userId=1 声明storeId=0 reason=总部账号本轮不支持推送订阅
+2027-01-02T21:00:18.953+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-9] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=35a7b990-287e-4ce3-bb9d-ea3cb6635971 userId=3729 声明storeId=2858 reason=门店与账号不一致
+2027-01-02T21:00:18.958+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=09e3062c-e3c0-420f-ac33-19396c0f4cb4 userId=null 声明storeId=null reason=缺少令牌
+2027-01-02T21:00:18.961+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-4] com.catering.push.PushWebSocketHandler   : WS AUTH 失败 sessionId=3cac884c-b176-4b7a-a609-bfee24ecbce9 userId=null 声明storeId=null reason=缺少 storeId
+2027-01-02T21:00:25.728+08:00  WARN 18480 --- [catering-backend] [   push-sched-2] com.catering.push.PushWebSocketHandler   : WS 未在 5 秒内完成 AUTH，服务端主动关闭 sessionId=5688c3f8-0b35-495f-914c-489931a2dd39
+2027-01-02T21:00:25.833+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS 消息超长，关闭连接 sessionId=f4f9b712-17c3-4c49-ad83-a42abb18a6b4 字节=90000 上限=65536
+2027-01-02T21:00:25.880+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-5] com.catering.push.PushWebSocketHandler   : 已鉴权会话再次收到 AUTH，立即关闭 sessionId=e37706d7-922d-447b-a018-89ad4e8c6f55 userId=3743 storeId=2871
+2027-01-02T21:00:25.960+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-7] com.catering.push.PushWebSocketHandler   : 未鉴权会话收到 NEW_ORDER，忽略并继续等待 AUTH sessionId=fdedf1ce-401b-4d6b-babd-a44c27eeed7e
+2027-01-02T21:00:27.009+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS 非法 JSON，关闭连接 sessionId=584ce0cd-b0ea-4b24-92d4-bdd96747665d err=com.fasterxml.jackson.core.JsonParseException: Unexpected character ('这' (code 36825 / 0x8fd9)): was expecting double-quote to start field name
  at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]
-2026-12-28T22:24:57.432+08:00  WARN 8028 --- [catering-backend] [-auto-1-exec-10] com.catering.push.PushWebSocketHandler   : WS 消息超长，关闭连接 sessionId=9d1fb682-d302-400a-ae49-c36e7d17980a 字节=65537 上限=65536
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.219 s -- in com.catering.PushChannelTest
+2027-01-02T21:00:27.016+08:00  WARN 18480 --- [catering-backend] [o-auto-1-exec-1] com.catering.push.PushWebSocketHandler   : WS 消息超长，关闭连接 sessionId=5399fbb0-b52b-4200-b2c3-93661f831d63 字节=65537 上限=65536
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.578 s -- in com.catering.PushChannelTest
 [INFO] Running com.catering.PushFailureIsolationTest
-2026-12-28T22:24:57.544+08:00  WARN 8028 --- [catering-backend] [           main] c.catering.service.CustomerOrderService  : 新订单推送调用异常（已吞掉，不影响下单） orderNo=S08F44400202612280001 err=java.lang.IllegalStateException: 消息服务不可用（测试桩）
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.073 s -- in com.catering.PushFailureIsolationTest
+2027-01-02T21:00:27.148+08:00  WARN 18480 --- [catering-backend] [           main] c.catering.service.CustomerOrderService  : 新订单推送调用异常（已吞掉，不影响下单） orderNo=S08F68900202701020001 err=java.lang.IllegalStateException: 消息服务不可用（测试桩）
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in com.catering.PushFailureIsolationTest
 [INFO] Running com.catering.PushTimingTest
 
   .   ____          _            __ _ _
@@ -355,32 +357,32 @@ java.lang.IllegalStateException: deliberate
 
  :: Spring Boot ::               (v3.5.16)
 
-2026-12-28T22:24:58.092+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
-2026-12-28T22:24:58.092+08:00  WARN 8028 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
-2026-12-28T22:24:58.092+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
-2026-12-28T22:25:03.909+08:00  WARN 8028 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : 推送会话空闲超时，关闭并清理 sessionId=25d76c6e-b65c-4271-af40-f406777eb34f userId=2459 storeId=1894 idleMs=2246
-2026-12-28T22:25:06.037+08:00  WARN 8028 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : 推送会话空闲超时，关闭并清理 sessionId=31318d9b-80d3-4f68-baa4-817e570c21da userId=2460 storeId=1895 idleMs=2101
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.475 s -- in com.catering.PushTimingTest
+2027-01-02T21:00:27.826+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2027-01-02T21:00:27.826+08:00  WARN 18480 --- [catering-backend] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2027-01-02T21:00:27.826+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.config.DatasourceBanner     : === 连接数据库: catering_order_test_iso ===
+2027-01-02T21:00:33.637+08:00  WARN 18480 --- [catering-backend] [   push-sched-2] com.catering.push.SessionManager         : 推送会话空闲超时，关闭并清理 sessionId=43989177-96be-4ce2-b511-ca28712c1b4a userId=3753 storeId=2882 idleMs=2227
+2027-01-02T21:00:35.823+08:00  WARN 18480 --- [catering-backend] [   push-sched-1] com.catering.push.SessionManager         : 推送会话空闲超时，关闭并清理 sessionId=a844f779-3aaa-4a98-be2c-c211ef84a4bb userId=3754 storeId=2883 idleMs=2158
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.655 s -- in com.catering.PushTimingTest
 [INFO] Running com.catering.ReportForecastTest
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.709 s -- in com.catering.ReportForecastTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.986 s -- in com.catering.ReportForecastTest
 [INFO] Running com.catering.ReportTest
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.601 s -- in com.catering.ReportTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.887 s -- in com.catering.ReportTest
 [INFO] Running com.catering.SessionManagerQueueTest
-2026-12-28T22:25:14.485+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.push.SessionManager         : 推送队列已满或分组已关闭，丢弃 type=TABLE_STATUS storeId=100 累计丢弃=1
-2026-12-28T22:25:14.486+08:00  WARN 8028 --- [catering-backend] [           main] com.catering.push.SessionManager         : 推送队列已满或分组已关闭，丢弃 type=TABLE_STATUS storeId=100 累计丢弃=2
-2026-12-28T22:25:14.489+08:00  WARN 8028 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : 推送写入失败 sessionId=bad storeId=100 err=java.io.IOException: broken pipe
-2026-12-28T22:25:14.489+08:00  WARN 8028 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : 推送发送失败，移除该会话且不重试 storeId=100 sessionId=bad
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.182 s -- in com.catering.SessionManagerQueueTest
+2027-01-02T21:00:44.856+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.push.SessionManager         : 推送队列已满或分组已关闭，丢弃 type=TABLE_STATUS storeId=100 累计丢弃=1
+2027-01-02T21:00:44.857+08:00  WARN 18480 --- [catering-backend] [           main] com.catering.push.SessionManager         : 推送队列已满或分组已关闭，丢弃 type=TABLE_STATUS storeId=100 累计丢弃=2
+2027-01-02T21:00:44.860+08:00  WARN 18480 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : 推送写入失败 sessionId=bad storeId=100 err=java.io.IOException: broken pipe
+2027-01-02T21:00:44.860+08:00  WARN 18480 --- [catering-backend] [ push-store-100] com.catering.push.SessionManager         : 推送发送失败，移除该会话且不重试 storeId=100 sessionId=bad
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.215 s -- in com.catering.SessionManagerQueueTest
 [INFO] Running com.catering.StoreAndTableTest
-[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.792 s -- in com.catering.StoreAndTableTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.838 s -- in com.catering.StoreAndTableTest
 [INFO] 
 [INFO] Results:
 [INFO] 
-[INFO] Tests run: 278, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 282, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  01:24 min
-[INFO] Finished at: 2026-12-28T22:25:15+08:00
+[INFO] Total time:  01:37 min
+[INFO] Finished at: 2027-01-02T21:00:46+08:00
 [INFO] ------------------------------------------------------------------------

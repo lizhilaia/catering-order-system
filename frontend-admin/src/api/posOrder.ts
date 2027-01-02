@@ -166,6 +166,10 @@ export interface PosReceipt {
   printedAt: string
   /** 已完成的打印次数（不含本次）；页脚显示 printCount + 1 */
   printCount: number
+  /** 会员卡号掩码（仅会员储值单有值，I-25）；无值时不渲染该行 */
+  memberPhoneMasked?: string | null
+  /** 消费后余额（该笔消费流水 balance_after，仅会员储值单有值，I-25） */
+  memberBalanceAfter?: number | null
 }
 
 export interface PosReceiptLog {

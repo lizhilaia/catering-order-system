@@ -75,6 +75,8 @@ class PosReceiptTest {
         List<Long> stores = new ArrayList<>(createdStores);
         stores.add(storeId);
         for (Long id : stores) {
+            jdbcTemplate.update("DELETE FROM member_transaction WHERE store_id = ?", id);
+            jdbcTemplate.update("DELETE FROM member WHERE store_id = ?", id);
             jdbcTemplate.update("DELETE FROM payment_record WHERE store_id = ?", id);
             jdbcTemplate.update("DELETE FROM order_item WHERE store_id = ?", id);
             jdbcTemplate.update("DELETE FROM biz_order WHERE store_id = ?", id);
@@ -402,6 +404,103 @@ class PosReceiptTest {
         assertThat(body(withParam).get("code").asInt()).isEqualTo(4001);
     }
 
+    // ------------------------------------------------------------------ 会员储值小票（I-25）
+
+    @Test
+    @DisplayName("储值单小票：memberPhoneMasked 为 11 位掩码，memberBalanceAfter 取本单消费流水 balance_after（后续消费不改写历史）")
+    void memberReceiptShowsMaskedPhoneAndConsumptionBalance() throws Exception {
+        long tableId = seedTable("S13-M01", 4);
+        String orderNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long orderId = seedOrder(tableId, orderNo, 3, "21.00", "0.00", "21.00", true);
+        addItem(orderId, orderNo, "水煮鱼", "", "21.00", 1, 2);
+        seedPayment(orderId, orderNo, 5, 1, "21.00", cashierId);
+        long memberId = seedMember(storeId, "13812345678", "I25 会员", "50.00", 1);
+        seedMemberTx(storeId, memberId, 2, "21.00", "79.00", orderId, orderNo);
+        // 本单之后又发生消费：member.balance 已降到 50.00，且另有流水 balance_after=50.00
+        seedMemberTx(storeId, memberId, 2, "29.00", "50.00", 0L, "S13-LATER");
+
+        var response = receipt(orderId, cashierToken, null, null);
+        assertThat(response.getStatus()).as(body(response).toString()).isEqualTo(200);
+        JsonNode data = body(response).get("data");
+        assertThat(data.get("paymentMethod").asInt()).isEqualTo(5);
+        assertThat(data.get("paymentMethodLabel").asText()).isEqualTo("会员储值");
+        assertThat(data.get("mockPayment").asBoolean()).isFalse();
+        assertThat(data.get("memberPhoneMasked").asText()).isEqualTo("138****5678");
+        assertThat(data.get("memberBalanceAfter").decimalValue()).isEqualByComparingTo(new BigDecimal("79.00"));
+    }
+
+    @Test
+    @DisplayName("非储值支付（现金/微信）：memberPhoneMasked 与 memberBalanceAfter 固定为 null")
+    void nonMemberReceiptHasNullMemberFields() throws Exception {
+        long tableId = seedTable("S13-M02", 4);
+        String cashNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long cashOrder = seedOrder(tableId, cashNo, 3, "12.00", "0.00", "12.00", true);
+        addItem(cashOrder, cashNo, "测试菜", "", "12.00", 1, 2);
+        seedPayment(cashOrder, cashNo, 3, 1, "12.00", cashierId);
+
+        JsonNode cash = body(receipt(cashOrder, cashierToken, null, null)).get("data");
+        assertThat(cash.has("memberPhoneMasked")).isTrue();
+        assertThat(cash.get("memberPhoneMasked").isNull()).isTrue();
+        assertThat(cash.get("memberBalanceAfter").isNull()).isTrue();
+
+        String wechatNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long wechatOrder = seedOrder(tableId, wechatNo, 3, "15.00", "0.00", "15.00", true);
+        addItem(wechatOrder, wechatNo, "测试菜", "", "15.00", 1, 2);
+        seedPayment(wechatOrder, wechatNo, 1, 1, "15.00", cashierId);
+
+        JsonNode wechat = body(receipt(wechatOrder, cashierToken, null, null)).get("data");
+        assertThat(wechat.get("paymentMethod").asInt()).isEqualTo(1);
+        assertThat(wechat.get("memberPhoneMasked").isNull()).isTrue();
+        assertThat(wechat.get("memberBalanceAfter").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("储值单查不到 type=2 消费流水：仍返回 200，两字段为 null，不抛 5000（仅有充值流水不算）")
+    void memberReceiptWithoutPayTransactionDegradesToNull() throws Exception {
+        long tableId = seedTable("S13-M03", 4);
+        String orderNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long orderId = seedOrder(tableId, orderNo, 3, "20.00", "0.00", "20.00", true);
+        addItem(orderId, orderNo, "测试菜", "", "20.00", 1, 2);
+        seedPayment(orderId, orderNo, 5, 1, "20.00", cashierId);
+        long memberId = seedMember(storeId, "13900001111", "I25 无流水会员", "100.00", 1);
+        seedMemberTx(storeId, memberId, 1, "100.00", "100.00", 0L, "");
+
+        var response = receipt(orderId, cashierToken, null, null);
+        assertThat(response.getStatus()).as(body(response).toString()).isEqualTo(200);
+        JsonNode data = body(response).get("data");
+        assertThat(data.get("paymentMethod").asInt()).isEqualTo(5);
+        assertThat(data.get("memberPhoneMasked").isNull()).isTrue();
+        assertThat(data.get("memberBalanceAfter").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("非 11 位手机号统一掩码 ****；流水对应会员缺失时仅会员卡号置 null、余额仍取流水")
+    void memberPhoneMaskingAndMissingMemberDegradeIndependently() throws Exception {
+        long tableId = seedTable("S13-M04", 4);
+        String shortPhoneNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long shortPhoneOrder = seedOrder(tableId, shortPhoneNo, 3, "10.00", "0.00", "10.00", true);
+        addItem(shortPhoneOrder, shortPhoneNo, "测试菜", "", "10.00", 1, 2);
+        seedPayment(shortPhoneOrder, shortPhoneNo, 5, 1, "10.00", cashierId);
+        long memberId = seedMember(storeId, "12345", "I25 短号会员", "90.00", 1);
+        seedMemberTx(storeId, memberId, 2, "10.00", "90.00", shortPhoneOrder, shortPhoneNo);
+
+        JsonNode shortData = body(receipt(shortPhoneOrder, cashierToken, null, null)).get("data");
+        assertThat(shortData.get("memberPhoneMasked").asText()).isEqualTo("****");
+        assertThat(shortData.get("memberBalanceAfter").decimalValue()).isEqualByComparingTo(new BigDecimal("90.00"));
+
+        String missingNo = "S13" + LocalDate.now().format(DAY) + String.format("%04d", SEQ.incrementAndGet());
+        long missingOrder = seedOrder(tableId, missingNo, 3, "18.00", "0.00", "18.00", true);
+        addItem(missingOrder, missingNo, "测试菜", "", "18.00", 1, 2);
+        seedPayment(missingOrder, missingNo, 5, 1, "18.00", cashierId);
+        seedMemberTx(storeId, 9_999_999L, 2, "18.00", "72.00", missingOrder, missingNo);
+
+        var missingResponse = receipt(missingOrder, cashierToken, null, null);
+        assertThat(missingResponse.getStatus()).as(body(missingResponse).toString()).isEqualTo(200);
+        JsonNode missingData = body(missingResponse).get("data");
+        assertThat(missingData.get("memberPhoneMasked").isNull()).isTrue();
+        assertThat(missingData.get("memberBalanceAfter").decimalValue()).isEqualByComparingTo(new BigDecimal("72.00"));
+    }
+
     // ------------------------------------------------------------------ 辅助
 
     private long seedStore(String code, String name) {
@@ -465,6 +564,22 @@ class PosReceiptTest {
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), 0)",
                 payNo, ownerStoreId, orderId, orderNo, method, new BigDecimal(amount), status, operatorId,
                 status == 1 ? java.sql.Timestamp.valueOf(java.time.LocalDateTime.now()) : null);
+    }
+
+    private long seedMember(long ownerStoreId, String phone, String name, String balance, int status) {
+        jdbcTemplate.update("INSERT INTO member (store_id, phone, name, balance, total_recharge, total_pay, status, "
+                        + "deleted) VALUES (?, ?, ?, ?, 0.00, 0.00, ?, 0)",
+                ownerStoreId, phone, name, new BigDecimal(balance), status);
+        return jdbcTemplate.queryForObject("SELECT id FROM member WHERE store_id = ? AND phone = ?", Long.class,
+                ownerStoreId, phone);
+    }
+
+    private void seedMemberTx(long ownerStoreId, long memberId, int type, String amount, String balanceAfter,
+                              long orderId, String orderNo) {
+        jdbcTemplate.update("INSERT INTO member_transaction (store_id, member_id, type, amount, balance_after, "
+                        + "order_id, order_no, refund_no, operator_id, operator_name, remark, created_at, updated_at, "
+                        + "deleted) VALUES (?, ?, ?, ?, ?, ?, ?, '', 0, 'I25 收银员', '', NOW(), NOW(), 0)",
+                ownerStoreId, memberId, type, new BigDecimal(amount), new BigDecimal(balanceAfter), orderId, orderNo);
     }
 
     private Credential tokenFor(long ownerStoreId, String role, String templateUsername, String password,

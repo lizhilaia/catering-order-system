@@ -1,0 +1,76 @@
+============ I-25 储值小票 / 补打 / 交班打印版式实测 时间=2027-01-02T13:14:34.391Z ============
+PASS  后端健康检查 up — code=0 status=up
+PASS  管理端 dev server 可访问 — status=200
+PASS  动态查询门店 S001/S002 storeId — S001.id=1 S002.id=2
+门店动态解析: S001(id=1 一号店（演示店）) / S002(id=2 二号店（隔离验证店）)
+测试前快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+今日已有订单 0 条；非 3 状态 无（将自建并自清）
+
+--- A. 接口：储值小票会员信息 / 现金对照 / 权限与门店边界 ---
+PASS  临时会员开卡成功（199 测试号段，11 位掩码预期） — id=20 phone=19995674391 status=200
+PASS  临时会员模拟充值 100.00 成功 — balance=100
+PASS  店长创建临时收银员账号（用于本次实测，结束后删除） — id=14 username=i25c_eg1dsn
+PASS  动态选中 3 张空闲桌（status=0，避开演示重点桌；不清空既有桌台状态） — A03(id=4) A05(id=6) A06(id=7)
+PASS  桌台列表实时二维码换取访客令牌成功 — 已换 3/3
+PASS  从顾客端菜单选中可售且库存≥3 的规格 — 扬州炒饭/小份 skuId=8 stock=37
+PASS  储值桌：顾客扫码下单 → KDS 接单 → 出餐（订单 2、桌台 2） — orderNo=S001202701020010 orderId=44 pay=15 table=A03
+PASS  现金对照桌：顾客扫码下单 → KDS 接单 → 出餐（订单 2） — orderNo=S001202701020011 orderId=45 pay=15 table=A05
+PASS  非 3 状态订单：列表无现成行，自建一张仅出餐(2)未结账订单（结束后自清） — orderNo=S001202701020012 orderId=46
+PASS  临时收银员开班成功 — shiftId=12 shiftNo=SF17988956763313962
+PASS  未结账订单小票 4004（复用 I-13 状态契约） — status=400 code=4004 message=订单当前为「已出餐」，不允许打印小票
+PASS  储值单结算成功（method=5 PAID；余额扣减与 type=2 流水一致） — pay=15 balance=85 tx=2|15.00|85.00|S001202701020010
+PASS  储值单小票：method=5 / memberPhoneMasked 为 11 位掩码 / memberBalanceAfter=消费流水 balance_after — method=5 phone=199****4391 balanceAfter=85 (流水=85.00)
+PASS  现金对照单结算成功（method=3） — pay=15
+PASS  现金单小票 memberPhoneMasked / memberBalanceAfter 均为 null — method=3 phone=null balanceAfter=null
+PASS  小票带 storeId 参数 → 4001（门店只认令牌） — status=400 code=4001
+PASS  总部访问小票 → 403 — status=403 message=总部账号不能操作门店 POS，请使用门店账号
+PASS  二号店店长访问一号店小票 → 403 — status=403 message=无权操作其他门店的订单
+
+--- B. 订单管理补打小票（1366×768：店长 / 收银员） ---
+PASS  店长侧栏含「订单管理」 — sidebar=[管理后台,桌台管理,分类管理,菜品管理,订单管理,员工账号,会员管理,统计报表,评价管理,收银台,后厨看板]
+PASS  1366×768 订单管理页无横向滚动（操作列补至 160） — scrollWidth=1366 innerWidth=1366
+PASS  已结账储值单/现金单行均有「补打小票」按钮 — {"memberHasReprint":true,"cashHasReprint":true,"nonSettledFound":true,"nonSettledHasReprint":false,"nonSettledText":"S001202701020012 A06 扫码 ¥15.00 已出餐 2027-01-02 21:14:36 详情"}
+PASS  非 3 状态订单行存在且不渲染「补打小票」按钮 — orderNo=S001202701020012 row=S001202701020012 A06 扫码 ¥15.00 已出餐 2027-01-02 21:14:36 详情
+PASS  截图 order-management-reprint.png（订单管理补打小票入口） — 1366×768
+PASS  补打跳转不带 auto=1，不自动触发打印（printedOnce=false、notice 为空） — search='' printCount=0 printedOnce=false notice=''
+PASS  小票显示「会员卡号」掩码与「消费后余额」，数值与接口一致 — phone=199****4391 balance=¥85.00 method=会员储值
+PASS  两行位置：支付方式 < 会员卡号 < 消费后余额 < 收银员 — {"method":7,"phone":8,"balance":9,"cashier":10}
+PASS  截图 receipt-member-reprint.png（储值单小票会员信息 + 补打入口） — 1366×768
+PASS  首次进入小票页按钮文字为「打印小票」 — button=打印小票
+PASS  首次打印后页脚第 1 次打印与服务端 printCount=1 / action=打印小票 一致 — serverPrintCount=1 action=打印小票
+PASS  重打后按钮为「重打小票」、页脚第 2 次打印与服务端 printCount=2 / action=重打小票 一致 — button=重打小票 serverPrintCount=2 action=重打小票
+PASS  截图 receipt-reprint-count.png（重打后页脚第 2 次打印） — 1366×768
+PASS  现金单小票不渲染「会员卡号」「消费后余额」两行 — {"phone":false,"balance":false}
+PASS  截图 receipt-cash-no-member.png（现金单无会员两行） — 1366×768
+PASS  收银员侧栏含「订单管理」与「收银台」 — sidebar=[订单管理,收银台]
+PASS  收银员订单管理：已结账单可见「补打小票」，非 3 状态行无按钮 — {"memberHasReprint":true,"nonSettledFound":true,"nonSettledHasReprint":false}
+PASS  1366×768 收银员订单管理页无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  截图 cashier-orders-reprint.png（收银员订单管理补打入口） — 1366×768
+PASS  收银员可进入本店已结账订单小票页（会员信息加载，未点打印 notice 为空） — phone=199****4391 printedOnce=false notice='' err=''
+
+--- C. 打印版式硬验收（CDP：@page 残留 / 壳层隐藏 / A4 与 58mm PDF MediaBox） ---
+PASS  小票页在时动态注入 58mm @page（仅本页挂载期间） — found=true
+PASS  离开小票页后文档无 58mm @page 残留（静态 @page 已移除） — {"pageTexts":["@page { size: a4; margin: 10mm; }"],"has58mmPage":false,"hasA4Margin":true,"inlineA4Style":true,"bodyClass":"shift-printing"}
+PASS  交班页挂载 body.shift-printing 并动态注入 A4 @page（10mm 边距） — bodyClass='shift-printing' pageTexts=["@page { size: a4; margin: 10mm; }"] inline=true
+PASS  交班落库 vs 实时核对一致（matched=true，现金/线上/订单数） — matched=true cash=15/15 online=0/0 orders=2/2
+PASS  交班 methods[] 含会员储值行（不计入现金/线上）与现金行 — ["微信:0:0","支付宝:0:0","现金:15:1","银行卡:0:0","会员储值:15:1"]
+PASS  print 媒体下 .shell-aside 与 .shell-header 计算样式 display=none（不占位） — aside={"display":"none","visibility":"visible","width":0,"height":0} header={"display":"none","visibility":"visible","width":0,"height":0}
+PASS  print 媒体下 .no-print 顶栏/操作区隐藏，报表容器可见并进入打印区 — bar=none actions=none report={"display":"flex","visibility":"visible","width":1366,"height":626} textLen=359
+PASS  核对结果「一致」黑白可读：加粗 + 黑色文字/边框（不只靠颜色） — tag={"text":"一致","color":"rgb(0, 0, 0)","bg":"rgb(255, 255, 255)","fontWeight":"700","border":"1px solid rgb(0, 0, 0)"} checkText=与支付记录核对 一致 项目 现金 线上 退款 优惠 订单数 落库 / 实时 ¥15.00 / ¥15.00 ¥0.00 / ¥0.00 ¥0.00 / ¥0.00 ¥0.00 / ¥0.00 2 / 2 核对在交班后用独立事务重新查库；差异不影响交班结果，请人工确认是否有窗口外支付或延迟提交。
+PASS  截图 shift-print-preview.png（print 媒体下交班对账报表） — 1366×768 print media
+PASS  交班 PDF 页宽 ≈ A4 595.28pt（±10）且明显 >400pt（非 58mm） — MediaBox=[0,0,594.95996,841.91998] width=594.96pt pages=1 bytes=128390
+PASS  小票 PDF 页宽 ≈ 58mm 164.41pt（±5，preferCSSPageSize=true） — MediaBox=[0,0,163.919998,841.91998] width=163.92pt pages=1 bytes=49143
+PASS  浏览器控制台无 error/exception — 0 条
+
+--- D. 清理与残留核对 ---
+清理后快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  清理后演示数据行数快照与测试前一致（16 张表） — 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0 -> 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0
+PASS  清理后既有桌台状态快照与测试前一致 — before=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2 after=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2
+PASS  清理后临时会员/流水/订单/明细/支付/退款/交班/日志残留均为 0 — order/item/payment/refund/member/member_tx/shift/log = 0/0/0/0/0/0/0/0
+PASS  清理后临时收银员账号残留为 0 — temp_users=0
+PASS  清理后规格库存恢复原值，Redis stock 键已删除 — skuId=8 stock=37 (原 37) redis=(absent)
+PASS  桌台锁 catering:lock:table:* 无残留 — scan 结果为空
+PASS  当日共享序号键保留未删除 — key=catering:order:no:S001:20270102 exists=1 value=12 (测试前=9)
+
+截图/PDF 文件（8 个）: order-management-reprint.png, receipt-member-reprint.png, receipt-reprint-count.png, receipt-cash-no-member.png, cashier-orders-reprint.png, shift-print-preview.png, shift-report.pdf, receipt-58mm.pdf
+=============== 汇总：60 通过 / 0 失败（断言 60 条）===============

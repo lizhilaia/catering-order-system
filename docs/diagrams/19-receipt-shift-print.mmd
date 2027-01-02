@@ -1,0 +1,44 @@
+%% I-25：储值小票信息补全、历史小票补打与交班对账打印版式修正
+%% 事实来源：README 7.21 / 7.22.5 / 7.28；PosReceiptService.receipt / PosReceiptVO / PosOrderService.settle / PosMemberService.pay
+%% 对应前端：PosReceipt.vue / OrderList.vue / constants/receipt.ts / ShiftPanel.vue；证据：i25-receipt.txt、PosReceiptTest、receipt.spec.ts
+flowchart TD
+    subgraph A["小票数据组装（PosReceiptService.receipt，只读、预览不计 printCount）"]
+        A1["已结账订单（biz_order.status=3）"] --> A2{"支付记录方法 == 5 会员储值?"}
+        A2 -- "否（现金/微信/支付宝/银行卡）" --> A3["memberPhoneMasked = null<br/>memberBalanceAfter = null<br/>不查询会员表"]
+        A2 -- "是（I-25 新增分支）" --> A4["member_transaction 按 store_id + order_id + type=2 + deleted=0<br/>取最新一条消费流水"]
+        A4 -- "查到消费流水" --> A5["memberBalanceAfter = 该笔 balance_after（历史快照）<br/>按 member_id 查同店未删除 member"]
+        A5 -- "手机号 11 位" --> A6["memberPhoneMasked = 前3 + **** + 后4"]
+        A5 -- "非 11 位非空" --> A7["memberPhoneMasked = ****"]
+        A5 -- "会员缺失或手机号为空" --> A8["memberPhoneMasked = null<br/>log.warn；仍返回 200"]
+        A4 -- "无 type=2 流水" --> A9["两字段均 null + log.warn<br/>绝不抛 5000"]
+        A3 --> B["PosReceiptVO（末尾追加 memberPhoneMasked / memberBalanceAfter）"]
+        A6 --> B
+        A7 --> B
+        A8 --> B
+        A9 --> B
+    end
+
+    subgraph P["小票前端与打印三态（I-13 契约保持不变）"]
+        B --> P1["PosReceipt.vue：仅 paymentMethod=5 时分别判空渲染<br/>会员卡号行 / 消费后余额行（各自独立）"]
+        P1 --> P2["GET /api/pos/order/{id}/receipt<br/>order:settle；仅 status=3；总部 403；他店 403；storeId 参数/头 4001"]
+        P1 --> P3["POST /receipt/log：PRINTED / BLOCKED / ERROR"]
+        P3 --> P4["operation_log（打印小票 / 重打小票）"]
+        P3 --> P5["页脚「第 printCount+1 次打印」按返回刷新"]
+        P1 --> P6["动态 @page 58mm 297mm（onMounted 注入 / onUnmounted 移除）<br/>静态 @page 已删除，离开页面无 58mm 残留"]
+    end
+
+    subgraph R["历史小票补打入口（I-25）"]
+        R1["订单管理操作列「补打小票」<br/>canReprintReceipt：status=3 且非总部且有 order:settle"] --> R3["router.push('/pos/receipt/{id}')<br/>不带 auto=1，不自动弹打印"]
+        R2["收银台桌台 last-settled（I-13 已有）"] --> R3
+        R3 --> R4["进入小票页由用户点「打印小票 / 重打小票」<br/>只读跳转，不改订单状态"]
+    end
+
+    subgraph S["交班对账与打印版式（I-14 口径 + I-25 版式修正）"]
+        S1["交班汇总：method=5 不计 cash/online、仍计入 orderCount<br/>methods 含会员储值行"] --> S2["独立新事务重查：落库 vs 实时"]
+        S2 --> S3["matched=true 显示「一致」/ false 显示「存在差异」<br/>打印样式：黑字加粗 + 黑色边框（不只靠颜色）"]
+        S3 --> S4["打印交班报表：复用 I-13 三态 print-log"]
+        S4 --> S5["body.shift-printing + 动态 @page A4 portrait 10mm<br/>@media print 隐藏 .shell-aside / .shell-header"]
+    end
+
+    P5 -. "打印次数统计" .-> P3
+    R4 -. "复用同一小票页" .-> P1

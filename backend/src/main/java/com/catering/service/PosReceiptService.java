@@ -3,6 +3,7 @@ package com.catering.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.catering.common.BizException;
 import com.catering.common.ErrorCode;
+import com.catering.common.MemberTransactionType;
 import com.catering.common.OrderItemStatus;
 import com.catering.common.OrderStatus;
 import com.catering.common.PaymentMethod;
@@ -12,6 +13,8 @@ import com.catering.dto.PosReceiptVO;
 import com.catering.dto.ReceiptLogVO;
 import com.catering.entity.BizOrder;
 import com.catering.entity.DiningTable;
+import com.catering.entity.Member;
+import com.catering.entity.MemberTransaction;
 import com.catering.entity.OperationLog;
 import com.catering.entity.OrderItem;
 import com.catering.entity.PaymentRecord;
@@ -19,6 +22,8 @@ import com.catering.entity.Store;
 import com.catering.entity.SysUser;
 import com.catering.mapper.BizOrderMapper;
 import com.catering.mapper.DiningTableMapper;
+import com.catering.mapper.MemberMapper;
+import com.catering.mapper.MemberTransactionMapper;
 import com.catering.mapper.OperationLogMapper;
 import com.catering.mapper.OrderItemMapper;
 import com.catering.mapper.PaymentRecordMapper;
@@ -51,6 +56,12 @@ import java.util.Set;
  * <h3>不可观测项（如实登记）</h3>
  * 浏览器无法判断用户取消、缺纸/离线等硬件失败；日志只记录前端上报的可观测三态
  * （PRINTED = beforeprint 已触发、BLOCKED = 限时内未触发、ERROR = JS 异常），不是出纸凭证。
+ *
+ * <h3>会员储值小票（I-25）</h3>
+ * 仅支付方式为 5 时按 {@code member_transaction(type=2, order_id=本单)} 取最新一条消费流水：
+ * {@code memberBalanceAfter} 取该笔流水的 {@code balance_after}（历史快照，不随后续消费变化），
+ * 再按流水 {@code member_id} 查同店未删除会员取手机号掩码；查不到时对应字段置 null 并 warn，
+ * <b>绝不因小票只读查询失败而影响 200 返回</b>。
  */
 @Slf4j
 @Service
@@ -76,6 +87,8 @@ public class PosReceiptService {
     private final SysUserMapper sysUserMapper;
     private final OperationLogMapper operationLogMapper;
     private final OperationLogService operationLog;
+    private final MemberTransactionMapper memberTransactionMapper;
+    private final MemberMapper memberMapper;
 
     /** 小票数据：服务端组装，只读、无副作用（预览不计入打印次数）。 */
     public PosReceiptVO receipt(LoginUser user, Long orderId) {
@@ -84,6 +97,11 @@ public class PosReceiptService {
         Store store = storeMapper.selectById(storeId);
         List<OrderItem> items = activeItems(orderId);
         PaymentRecord paid = paidRecord(storeId, orderId);
+        boolean memberBalance = paid != null
+                && Integer.valueOf(PaymentMethod.MEMBER_BALANCE.getCode()).equals(paid.getMethod());
+        MemberReceiptInfo memberInfo = memberBalance
+                ? memberReceiptInfo(storeId, orderId, order.getOrderNo())
+                : MemberReceiptInfo.NONE;
         return new PosReceiptVO(
                 storeNameOf(store),
                 order.getTableNo(),
@@ -99,7 +117,9 @@ public class PosReceiptService {
                 isMockPay(paid),
                 cashierOf(user, paid),
                 format(LocalDateTime.now()),
-                printCount(storeId, orderId)
+                printCount(storeId, orderId),
+                memberInfo.phoneMasked(),
+                memberInfo.balanceAfter()
         );
     }
 
@@ -179,6 +199,51 @@ public class PosReceiptService {
                 .eq(PaymentRecord::getStatus, PaymentStatus.PAID.getCode())
                 .orderByDesc(PaymentRecord::getId)
                 .last("LIMIT 1"));
+    }
+
+    /**
+     * 会员储值小票补充信息（I-25）：仅方法 5 调用。
+     * 消费流水缺失 → 两字段 null；会员缺失或手机号为空 → 仅卡号 null、余额仍取流水；全程只读不阻断。
+     * （{@code @TableLogic} 自动追加 {@code deleted=0}。）
+     */
+    private MemberReceiptInfo memberReceiptInfo(Long storeId, Long orderId, String orderNo) {
+        MemberTransaction tx = memberTransactionMapper.selectOne(new LambdaQueryWrapper<MemberTransaction>()
+                .eq(MemberTransaction::getStoreId, storeId)
+                .eq(MemberTransaction::getOrderId, orderId)
+                .eq(MemberTransaction::getType, MemberTransactionType.PAY.getCode())
+                .orderByDesc(MemberTransaction::getId)
+                .last("LIMIT 1"));
+        if (tx == null) {
+            log.warn("小票会员信息降级：储值订单缺少消费流水 storeId={} orderId={} orderNo={}",
+                    storeId, orderId, orderNo);
+            return MemberReceiptInfo.NONE;
+        }
+        BigDecimal balanceAfter = money(tx.getBalanceAfter());
+        Member member = memberMapper.selectOne(new LambdaQueryWrapper<Member>()
+                .eq(Member::getStoreId, storeId)
+                .eq(Member::getId, tx.getMemberId()));
+        if (member == null || blank(member.getPhone())) {
+            log.warn("小票会员信息降级：消费流水对应会员缺失或手机号为空 storeId={} orderId={} orderNo={} memberId={}",
+                    storeId, orderId, orderNo, tx.getMemberId());
+            return new MemberReceiptInfo(null, balanceAfter);
+        }
+        return new MemberReceiptInfo(maskPhone(member.getPhone()), balanceAfter);
+    }
+
+    /** 手机号掩码：11 位 → 前 3 + **** + 后 4；其他非空 → ****；空 → null。 */
+    static String maskPhone(String phone) {
+        if (blank(phone)) {
+            return null;
+        }
+        String value = phone.trim();
+        if (value.length() == 11) {
+            return value.substring(0, 3) + "****" + value.substring(7);
+        }
+        return "****";
+    }
+
+    private record MemberReceiptInfo(String phoneMasked, BigDecimal balanceAfter) {
+        static final MemberReceiptInfo NONE = new MemberReceiptInfo(null, null);
     }
 
     private int printCount(Long storeId, Long orderId) {

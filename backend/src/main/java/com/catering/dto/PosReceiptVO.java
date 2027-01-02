@@ -17,6 +17,10 @@ import java.util.List;
  *   <li>{@link #printCount} = 已完成的打印/重打日志条数（<b>不含本次</b>），页脚显示「第 printCount+1 次打印」。
  *       注意与 {@link ReceiptLogVO#printCount} 区分：日志接口返回的是<b>含本次</b>的累计次数，
  *       前端首次用「本字段 + 1」，重打后用日志返回原值。</li>
+ *   <li>I-25 会员储值小票：仅支付方式为 5（会员储值）时，{@link #memberPhoneMasked} 取本单消费流水
+ *       对应会员的手机号掩码（11 位 → 前 3 + {@code ****} + 后 4，其他非空 → {@code ****}），
+ *       {@link #memberBalanceAfter} 取消费流水的 {@code balance_after}（该笔消费后的余额快照）；
+ *       非储值支付或流水/会员缺失时对应字段为 null（只读预览不强一致阻断）。</li>
  * </ul>
  */
 public record PosReceiptVO(
@@ -34,7 +38,9 @@ public record PosReceiptVO(
         boolean mockPayment,
         String cashier,
         String printedAt,
-        int printCount
+        int printCount,
+        String memberPhoneMasked,
+        BigDecimal memberBalanceAfter
 ) {
 
     /** 有效明细行（已退不出现）。 */

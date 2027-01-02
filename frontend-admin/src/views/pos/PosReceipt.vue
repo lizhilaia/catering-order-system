@@ -11,7 +11,7 @@ let beforeprintDisabled = false
 </script>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/http'
 import { posOrderApi, type PosReceipt, type PosReceiptLog } from '@/api/posOrder'
@@ -21,6 +21,7 @@ import {
   RECEIPT_PRINT_RESULT,
   type ReceiptPrintResult
 } from '@/constants/receipt'
+import { PAY_METHOD } from '@/constants/payment'
 
 /**
  * POS 小票预览 / 重打页（I-13，任务书 P-07、4.6、7.3）。
@@ -51,6 +52,18 @@ let pageStyle: HTMLStyleElement | null = null
 
 const money = (value: number | null | undefined): string => Number(value ?? 0).toFixed(2)
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** I-25：仅会员储值单展示会员信息；卡号与消费后余额各自独立判空，不互相绑定。 */
+const showMemberPhone = computed(
+  () =>
+    receipt.value?.paymentMethod === PAY_METHOD.MEMBER_BALANCE &&
+    receipt.value?.memberPhoneMasked != null
+)
+const showMemberBalance = computed(
+  () =>
+    receipt.value?.paymentMethod === PAY_METHOD.MEMBER_BALANCE &&
+    receipt.value?.memberBalanceAfter != null
+)
 
 async function load(): Promise<void> {
   try {
@@ -130,7 +143,8 @@ async function attemptPrint(auto: boolean): Promise<void> {
 onMounted(async () => {
   document.body.classList.add('receipt-printing')
   pageStyle = document.createElement('style')
-  pageStyle.textContent = '@page { size: 58mm auto; margin: 0; }'
+  // Chromium 会丢弃非法的 "58mm auto" 声明（回退 Letter）；改用合法 58mm 宽 × 297mm 高，宽度保持热敏 58mm
+  pageStyle.textContent = '@page { size: 58mm 297mm; margin: 0; }'
   document.head.appendChild(pageStyle)
   await load()
   if (route.query.auto === RECEIPT_AUTO_QUERY && receipt.value && !autoPrintedOrders.has(orderId)) {
@@ -226,6 +240,14 @@ if (import.meta.env.DEV) {
               {{ receipt.paymentMethodLabel }}<template v-if="receipt.mockPayment">（模拟支付）</template>
             </span>
           </p>
+          <p v-if="showMemberPhone" class="line">
+            <span>会员卡号</span>
+            <span data-testid="pos-receipt-member-phone">{{ receipt.memberPhoneMasked }}</span>
+          </p>
+          <p v-if="showMemberBalance" class="line">
+            <span>消费后余额</span>
+            <span data-testid="pos-receipt-member-balance">¥{{ money(receipt.memberBalanceAfter) }}</span>
+          </p>
           <p class="line">
             <span>收银员</span><span data-testid="pos-receipt-cashier">{{ receipt.cashier }}</span>
           </p>
@@ -260,11 +282,6 @@ if (import.meta.env.DEV) {
 </template>
 
 <style>
-@page {
-  size: 58mm auto;
-  margin: 0;
-}
-
 @media print {
   body.receipt-printing * {
     visibility: hidden;
