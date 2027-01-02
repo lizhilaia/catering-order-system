@@ -7,15 +7,19 @@ import type { Component } from 'vue'
  * 取代原先 6 个列表页各自复制一份的 .page-header（flex + font-weight: 600），
  * 让页面标题的字号、间距、副标题样式全站一致。
  *
+ * I-26：标题 18px/600，不再渲染左侧装饰 icon（icon prop 保留仅为兼容既有调用方，
+ * 不渲染可避免逐个改 10 个调用方）；subtitle 只保留有口径/范围/权限约束的说明，
+ * 纯功能复述型文案由调用方去掉。
+ *
  * 插槽：
  *   - #actions：右上角操作区（门店切换、新增按钮等）
  *   - 默认：页面主体
  */
 interface Props {
   title: string
-  /** 标题下方的说明文字，一句话讲清这页管什么 */
+  /** 标题下方的说明文字，只写口径 / 范围 / 权限约束，不写功能复述 */
   subtitle?: string
-  /** 标题左侧图标，传入 @element-plus/icons-vue 的组件 */
+  /** 历史兼容：标题左侧图标，I-26 起不再渲染 */
   icon?: Component
 }
 
@@ -29,10 +33,7 @@ withDefaults(defineProps<Props>(), {
   <section class="page-shell">
     <header class="page-head">
       <div class="page-head-main">
-        <h1 class="page-title">
-          <el-icon v-if="icon" class="page-title-icon"><component :is="icon" /></el-icon>
-          {{ title }}
-        </h1>
+        <h1 class="page-title">{{ title }}</h1>
         <p v-if="subtitle" class="page-subtitle">{{ subtitle }}</p>
       </div>
       <div class="page-actions">
@@ -50,12 +51,12 @@ withDefaults(defineProps<Props>(), {
 .page-shell {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 12px;
 }
 
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
@@ -64,7 +65,7 @@ withDefaults(defineProps<Props>(), {
 .page-head-main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
 }
 
@@ -73,21 +74,16 @@ withDefaults(defineProps<Props>(), {
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--el-text-color-primary);
-}
-
-.page-title-icon {
-  font-size: var(--text-lg);
-  color: var(--el-color-primary);
+  color: #1f2329;
 }
 
 .page-subtitle {
   margin: 0;
-  font-size: var(--text-xs);
-  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  color: #646a73;
 }
 
 .page-actions {
@@ -100,7 +96,7 @@ withDefaults(defineProps<Props>(), {
 .page-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 12px;
   min-width: 0;
 }
 </style>

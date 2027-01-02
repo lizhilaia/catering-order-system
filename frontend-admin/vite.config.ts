@@ -55,6 +55,16 @@ const EP_COMPONENT_PATHS: Record<string, string> = {
   ElDropdownItem: 'element-plus/es/components/dropdown/index'
 }
 
+/**
+ * 组件入口目录与样式目录不一致的例外（I-26 根因修复）：
+ * ElRadioButton 的组件入口在 radio/（radio/index.mjs 导出 ElRadioButton），
+ * 但按钮专属样式在 radio-button/style/css（theme-chalk/el-radio-button.css）。
+ * 此前按 from 推导只会引入 radio/style/css，全站 el-radio-button 因此没有按钮样式。
+ */
+const EP_STYLE_DIR_OVERRIDES: Record<string, string> = {
+  ElRadioButton: 'radio-button'
+}
+
 /** 按需 resolver：组件与样式都走深路径；未登记的组件不自动导入（宁可构建报错也不静默拉全量）。 */
 function elementPlusDeepResolver() {
   return {
@@ -64,7 +74,7 @@ function elementPlusDeepResolver() {
       if (!from) {
         return undefined
       }
-      const dir = from.slice('element-plus/es/components/'.length).replace('/index', '')
+      const dir = EP_STYLE_DIR_OVERRIDES[name] ?? from.slice('element-plus/es/components/'.length).replace('/index', '')
       return { name, from, sideEffects: `element-plus/es/components/${dir}/style/css` }
     }
   }

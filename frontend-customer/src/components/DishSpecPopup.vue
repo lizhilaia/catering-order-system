@@ -173,7 +173,7 @@ function formatPrice(value: number): string {
   padding: 32rpx 32rpx 40rpx;
   box-sizing: border-box;
   background: #ffffff;
-  border-radius: 28rpx 28rpx 0 0;
+  border-radius: 16rpx 16rpx 0 0;
   max-height: 86vh;
   overflow-y: auto;
 }
@@ -194,7 +194,7 @@ function formatPrice(value: number): string {
 }
 .price-row {
   margin-top: 12rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .symbol {
   font-size: 24rpx;
@@ -226,14 +226,14 @@ function formatPrice(value: number): string {
   align-items: center;
   padding: 18rpx 24rpx;
   border: 2rpx solid #e5e5e5;
-  border-radius: 12rpx;
+  border-radius: 8rpx;
   font-size: 26rpx;
   color: #1a1a1a;
 }
 .sku--active {
   border-color: #ff6b35;
   background: #fff3ee;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .sku--sold-out {
   opacity: 0.45;
@@ -241,14 +241,14 @@ function formatPrice(value: number): string {
 .sku-price {
   margin-left: 12rpx;
   font-size: 24rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .sku-badge {
   margin-left: 10rpx;
   font-size: 20rpx;
   color: #ffffff;
   background: #999999;
-  border-radius: 6rpx;
+  border-radius: 8rpx;
   padding: 2rpx 8rpx;
 }
 .no-spec {
@@ -261,7 +261,7 @@ function formatPrice(value: number): string {
   padding: 0 20rpx;
   box-sizing: border-box;
   background: #f7f7f7;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   font-size: 26rpx;
 }
 .footer {
@@ -280,7 +280,7 @@ function formatPrice(value: number): string {
   height: 64rpx;
   line-height: 60rpx;
   text-align: center;
-  border-radius: 32rpx;
+  border-radius: 16rpx;
   border: 2rpx solid #e5e5e5;
   font-size: 34rpx;
   color: #1a1a1a;
@@ -298,7 +298,7 @@ function formatPrice(value: number): string {
   flex: 1;
   height: 88rpx;
   line-height: 88rpx;
-  border-radius: 44rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   font-size: 28rpx;

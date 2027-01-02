@@ -139,7 +139,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell title="订单管理" subtitle="查询订单、导出与退款" :icon="Tickets">
+  <PageShell title="订单管理" :icon="Tickets">
     <template #actions>
       <div class="actions">
 

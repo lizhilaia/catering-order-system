@@ -321,7 +321,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell title="菜品管理" subtitle="菜品、规格、价格与库存" :icon="Dish">
+  <PageShell title="菜品管理" :icon="Dish">
     <template #actions>
       <div class="actions">
 

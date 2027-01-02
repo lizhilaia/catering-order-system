@@ -110,7 +110,7 @@ function add() {
   justify-content: space-between;
 }
 .price {
-  color: #ff4d2d;
+  color: #ff6b35;
   font-size: 32rpx;
   font-weight: 600;
 }
@@ -131,7 +131,7 @@ function add() {
   font-size: 22rpx;
   color: #ffffff;
   background: #999999;
-  border-radius: 6rpx;
+  border-radius: 8rpx;
   padding: 4rpx 12rpx;
 }
 .add {
@@ -139,7 +139,7 @@ function add() {
   height: 56rpx;
   line-height: 52rpx;
   text-align: center;
-  border-radius: 28rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   font-size: 38rpx;

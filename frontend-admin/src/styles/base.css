@@ -1,6 +1,9 @@
 /*
  * 全局基础样式：只放"全站一致"的东西，页面级样式留在各 .vue 的 scoped 里。
  * 依赖 tokens.css，必须在它之后引入（main.ts 里已保证顺序）。
+ *
+ * I-26 视觉规范：门店工具软件风格——4px 小圆角、1px 细边框、卡片/表格去阴影；
+ * 品牌暖橙只作动作强调色（选中态浅橙底 + 橙字/橙边，不用整片实橙填充）。
  */
 
 html,
@@ -28,10 +31,11 @@ body {
 /* Element Plus 组件微调（只改观感，不改尺寸与交互）                     */
 /* ------------------------------------------------------------------ */
 
+/* 平面卡片：白底 + 1px 细边框 + 4px 圆角，无阴影 */
 .el-card {
-  border-radius: var(--radius-lg);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-xs);
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
 }
 
 /* shadow="never" 的卡片保持无阴影，避免误伤收银/后厨的紧凑面板 */
@@ -40,48 +44,127 @@ body {
 }
 
 .el-card__header {
-  padding: 14px 20px;
+  padding: 12px 16px;
   border-bottom-color: var(--border-subtle);
 }
 
-/* 表头：浅底 + 加粗，视觉上把"表头"和"数据行"分开 */
+/* 平面表格：去掉四角拼接圆角与阴影，表头浅底小字，行距收紧 */
+.el-table {
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+  background: var(--bg-surface);
+  --el-table-border-color: var(--border-subtle);
+}
+
 .el-table th.el-table__cell {
   background: var(--bg-subtle);
-  color: var(--el-text-color-primary);
-  font-weight: 600;
+  color: #4e5560;
+  font-weight: 500;
+  font-size: 13px;
 }
 
-/* 表格作为独立数据块：圆角 + 轻阴影，避免白表格直接糊在灰底上 */
-.el-table {
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
-  background: var(--bg-surface);
+.el-table .el-table__cell {
+  padding: 10px 0;
 }
 
-.el-table th.el-table__cell:first-child {
-  border-top-left-radius: var(--radius-md);
-}
-
-.el-table th.el-table__cell:last-child {
-  border-top-right-radius: var(--radius-md);
+/* 数字列自动等宽：中文不受影响，金额 / 数量小数点纵向对齐 */
+.el-table td.el-table__cell {
+  font-variant-numeric: tabular-nums;
 }
 
 .el-tag {
-  border-radius: var(--radius-sm);
+  border-radius: 3px;
+  font-size: 12px;
 }
 
 .el-button {
+  border-radius: 4px;
   font-weight: 500;
 }
 
+.el-button--primary {
+  box-shadow: none;
+}
+
 .el-dialog {
-  border-radius: var(--radius-lg);
+  border-radius: 4px;
 }
 
 .el-drawer__header {
   margin-bottom: var(--space-3);
   color: var(--el-text-color-primary);
   font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ */
+/* el-radio-button 统一（I-26）                                         */
+/*                                                                     */
+/* 根因：vite 自定义 resolver 曾把 ElRadioButton 的样式推导成           */
+/* radio/style/css（只含 el-radio.css），漏引 radio-button/style/css，  */
+/* 全站 el-radio-button 因此退化成原生小圆圈（修复见 vite.config.ts）。 */
+/* 这里统一为「小圆角方块按钮」：                                      */
+/*   · 选中配色用 EP 官方变量（EP 选中选择器特异性 0,5,1，裸类名压不住）；*/
+/*   · EP 用 outline 画外框、非首项 border-left:0 并靠 box-shadow 叠加，  */
+/*     这里改为四边真实 1px border、去掉 box-shadow、统一 3px 圆角；     */
+/*   · 按钮组内留 6px 间距（grid 布局如收银支付方式会另行覆盖 gap）。    */
+/* ------------------------------------------------------------------ */
+
+html .el-radio-group {
+  gap: 6px;
+}
+
+html .el-radio-button {
+  --el-radio-button-checked-bg-color: #fff7f2;
+  --el-radio-button-checked-text-color: #e8590c;
+  --el-radio-button-checked-border-color: #e8590c;
+}
+
+html .el-radio-button .el-radio-button__inner {
+  border: 1px solid var(--el-border-color);
+  border-left: 1px solid var(--el-border-color);
+  border-radius: 3px;
+  outline: none;
+  background-color: #fff;
+  box-shadow: none;
+}
+
+html .el-radio-button:first-child .el-radio-button__inner,
+html .el-radio-button:last-child .el-radio-button__inner,
+html .el-radio-button:first-child:last-child .el-radio-button__inner,
+html .el-radio-button--large .el-radio-button__inner,
+html .el-radio-button--small .el-radio-button__inner {
+  border-left: 1px solid var(--el-border-color);
+  border-radius: 3px;
+}
+
+html .el-radio-button.is-active .el-radio-button__original-radio:not(:disabled) + .el-radio-button__inner,
+html .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background-color: var(--el-radio-button-checked-bg-color);
+  color: var(--el-radio-button-checked-text-color);
+  border-color: var(--el-radio-button-checked-border-color);
+  box-shadow: none;
+}
+
+html .el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
+  border-color: var(--el-radio-button-checked-border-color);
+  border-left-color: var(--el-radio-button-checked-border-color);
+  border-radius: 3px;
+  outline: none;
+  box-shadow: none;
+}
+
+html .el-radio-button__original-radio:disabled + .el-radio-button__inner {
+  background-color: #f5f6f8;
+  color: #a8abb2;
+  border-color: var(--el-border-color-light);
+  box-shadow: none;
+}
+
+html .el-radio-button__original-radio:disabled:checked + .el-radio-button__inner {
+  background-color: #f5f6f8;
+  color: #a8abb2;
+  border-color: var(--el-border-color-light);
 }
 
 /* ------------------------------------------------------------------ */

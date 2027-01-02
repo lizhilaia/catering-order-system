@@ -116,7 +116,7 @@ async function enter(params: ScanParams) {
   min-height: 100vh;
   padding: 120rpx 48rpx 48rpx;
   box-sizing: border-box;
-  background: linear-gradient(180deg, #fff6f0 0%, #f7f7f7 42%);
+  background: #f7f7f7;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -139,7 +139,7 @@ async function enter(params: ScanParams) {
   width: 100%;
   margin-bottom: 28rpx;
   padding: 20rpx 24rpx;
-  border-radius: 12rpx;
+  border-radius: 8rpx;
   background: #fff2f0;
   color: #d4380d;
   font-size: 26rpx;
@@ -153,7 +153,7 @@ async function enter(params: ScanParams) {
   width: 100%;
   height: 92rpx;
   line-height: 92rpx;
-  border-radius: 46rpx;
+  border-radius: 16rpx;
   font-size: 30rpx;
   background: #ff6b35;
   color: #ffffff;
@@ -180,7 +180,7 @@ async function enter(params: ScanParams) {
   box-sizing: border-box;
   background: #ffffff;
   border: 1rpx solid #e0e0e0;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   font-size: 24rpx;
 }
 .ghost {
@@ -188,7 +188,7 @@ async function enter(params: ScanParams) {
   height: 92rpx;
   line-height: 92rpx;
   margin-top: 24rpx;
-  border-radius: 46rpx;
+  border-radius: 16rpx;
   font-size: 30rpx;
   background: #ffffff;
   color: #1a1a1a;

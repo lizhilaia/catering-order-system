@@ -190,7 +190,7 @@ function checkout() {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
-  border-radius: 40rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;

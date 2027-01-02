@@ -183,7 +183,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 24px;
   background: var(--status-info-bg);
   color: var(--el-text-color-regular);
@@ -238,7 +238,7 @@ onUnmounted(() => {
 .banner {
   margin: 0;
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--status-warning-bg);
   color: var(--status-warning-fg);
   font-size: 24px;
@@ -259,6 +259,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+/* I-26：筛选按钮组随根因修复恢复按钮外观，放大字号/高度适配后厨远距离点击 */
+.kds-filters :deep(.el-radio-button__inner) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 22px;
+  font-size: 22px;
 }
 
 .search {

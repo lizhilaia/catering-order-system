@@ -192,7 +192,7 @@ function backToOrder(): void {
   color: #1a1a1a;
   line-height: 1.6;
   background: #f7f7f7;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   padding: 20rpx;
   box-sizing: border-box;
 }
@@ -209,7 +209,7 @@ function backToOrder(): void {
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
-  border-radius: 44rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;
@@ -223,7 +223,7 @@ function backToOrder(): void {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
-  border-radius: 40rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;

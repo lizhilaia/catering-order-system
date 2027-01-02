@@ -37,9 +37,9 @@ function formatPrice(value: number): string {
   align-items: center;
   justify-content: space-between;
   padding: 16rpx 16rpx 16rpx 32rpx;
-  border-radius: 48rpx;
+  border-radius: 16rpx;
   background: #1a1a1a;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.12);
 }
 .info {
   display: flex;
@@ -61,7 +61,7 @@ function formatPrice(value: number): string {
   height: 76rpx;
   line-height: 76rpx;
   padding: 0 40rpx;
-  border-radius: 38rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   font-size: 28rpx;

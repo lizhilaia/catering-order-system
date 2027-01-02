@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PageShell from '@/components/PageShell.vue'
-import { DataAnalysis } from '@element-plus/icons-vue'
+import { DataAnalysis, InfoFilled } from '@element-plus/icons-vue'
 
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -296,6 +296,18 @@ function scopeHint(): string {
   return canSwitchStore.value ? '切换门店：全部门店汇总 / 单店下钻' : '店长账号只统计本店'
 }
 
+/**
+ * 算法完整说明（I-26）：只进标题旁的 ⓘ tooltip，默认不占版面。
+ * 服务端 description 本身以模型名开头（曾拼成「最小二乘线性回归 — 最小二乘线性回归…」重复两遍）。
+ */
+const forecastAlgoDetail = computed(() => {
+  const current = forecast.value
+  if (!current) {
+    return ''
+  }
+  return String(current.model.description || '').trim()
+})
+
 onMounted(async () => {
   const from = typeof route.query.dateFrom === 'string' ? route.query.dateFrom : ''
   const to = typeof route.query.dateTo === 'string' ? route.query.dateTo : ''
@@ -425,8 +437,12 @@ watch(sort, () => {
       <template v-else-if="forecast">
         <div class="forecast-meta">
           <span class="forecast-algo" data-testid="forecast-algo">
-            算法：{{ forecast.model.name }} — {{ forecast.model.description }}
+            模型：{{ forecast.model.name }} · 近 {{ forecast.historyDays }} 天拟合 · 回测留
+            {{ forecast.model.params.backtestHoldoutDays }} 天
           </span>
+          <el-tooltip :content="forecastAlgoDetail" placement="top" :show-after="150">
+            <el-icon class="algo-help" data-testid="forecast-algo-help"><InfoFilled /></el-icon>
+          </el-tooltip>
         </div>
         <div class="forecast-toolbar">
           <el-radio-group v-model="forecastMetric" size="small" data-testid="forecast-metric">
@@ -693,14 +709,15 @@ watch(sort, () => {
   gap: 12px;
 }
 
+/* KPI 卡：平面白底 + 1px 细边框 + 4px 圆角，无阴影无图标色块（I-26） */
 .kpi {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 14px 16px;
-  background: var(--el-fill-color-blank);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
 }
 
 .kpi-main {
@@ -708,13 +725,16 @@ watch(sort, () => {
 }
 
 .kpi-label {
-  color: var(--el-text-color-secondary);
+  color: #646a73;
   font-size: 12px;
 }
 
 .kpi-value {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1f2329;
+  font-variant-numeric: tabular-nums;
 }
 
 .card-header {
@@ -850,14 +870,33 @@ watch(sort, () => {
 }
 
 /* ---- 销量预测卡片（I-23）：历史实线 + 预测虚线，图例在绘图区之外 ---- */
+/* I-26：算法说明收敛为单行摘要（保留模型名供既有证据断言），完整公式细节收进 ⓘ tooltip */
 .forecast-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 6px;
+  min-height: 20px;
 }
 
 .forecast-algo {
-  color: var(--el-text-color-regular);
+  color: #646a73;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.algo-help {
+  flex: none;
+  font-size: 14px;
+  color: #8a9099;
+  cursor: help;
+}
+
+.algo-help:hover {
+  color: var(--el-color-primary);
 }
 
 .forecast-toolbar {

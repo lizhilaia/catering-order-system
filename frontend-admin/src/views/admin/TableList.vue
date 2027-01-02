@@ -135,7 +135,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell title="桌台管理" subtitle="桌台状态与桌码" :icon="Grid">
+  <PageShell title="桌台管理" :icon="Grid">
     <template #actions>
       <div class="actions">
 

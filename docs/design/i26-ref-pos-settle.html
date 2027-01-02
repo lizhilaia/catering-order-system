@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>收银台 · 结算 UI 预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1600px; height: 900px; overflow: hidden;
+    background: #f4f5f7; color: #1f2329;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 13px; -webkit-font-smoothing: antialiased;
+  }
+  .num { font-family: Consolas, "Segoe UI", monospace; font-variant-numeric: tabular-nums; }
+  .layout { display: flex; width: 100%; height: 100%; }
+
+  /* 侧栏：纯深色平面，选中靠左竖条 + 浅白底，不再整片橙色圆角块 */
+  .aside {
+    width: 208px; background: #1f2329; color: #b8bdc5;
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .brand {
+    height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 18px;
+    border-bottom: 1px solid #2d323a; color: #fff;
+  }
+  .brand-name { font-size: 15px; font-weight: 600; letter-spacing: 1px; }
+  .brand-sub { font-size: 11px; color: #8a919b; margin-top: 2px; letter-spacing: 0.5px; }
+  .nav { padding: 8px 0; flex: 1; }
+  .nav-item {
+    height: 40px; display: flex; align-items: center; gap: 10px;
+    padding: 0 18px; font-size: 13px; color: #b8bdc5; position: relative;
+  }
+  .nav-item svg { width: 16px; height: 16px; stroke: currentColor; opacity: 0.85; flex-shrink: 0; }
+  .nav-sep { height: 1px; background: #2b3038; margin: 8px 16px; }
+  .nav-item.active {
+    background: #2b2f37; color: #ffffff; font-weight: 500;
+  }
+  .nav-item.active::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #e8590c;
+  }
+  .aside-foot {
+    padding: 12px 18px; border-top: 1px solid #2b3038;
+    font-size: 12px; color: #8a919b; display: flex; justify-content: space-between;
+  }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 48px; background: #fff; border-bottom: 1px solid #e3e5e8;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+    flex-shrink: 0;
+  }
+  .crumb { font-size: 12px; color: #8a9099; }
+  .crumb b { color: #1f2329; font-weight: 500; }
+  .top-right { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #646a73; }
+  .top-right .sep { width: 1px; height: 12px; background: #e3e5e8; }
+  .top-right .user { color: #1f2329; font-weight: 500; }
+
+  .content { padding: 18px 24px 20px; flex: 1; min-height: 0; }
+  .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .page-title { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .page-title .tag-plain {
+    font-size: 12px; font-weight: 400; color: #646a73;
+    border: 1px solid #dcdfe5; padding: 2px 8px; border-radius: 3px; background: #fff;
+  }
+  .page-links { display: flex; gap: 18px; font-size: 13px; color: #4e5560; }
+  .page-links span { cursor: pointer; }
+
+  .workbench { display: grid; grid-template-columns: minmax(0, 1fr) 408px; gap: 16px; align-items: start; }
+
+  /* 面板统一：白底、1px 实线边框、4px 圆角、无阴影 */
+  .panel { background: #fff; border: 1px solid #e3e5e8; border-radius: 4px; }
+
+  /* 左：待结订单列表（表格化，去掉橙色描边浮卡） */
+  .list-toolbar {
+    height: 48px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; border-bottom: 1px solid #e3e5e8;
+  }
+  .tabs { display: flex; height: 48px; align-items: center; gap: 22px; }
+  .tab { height: 48px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #646a73; border-bottom: 2px solid transparent; }
+  .tab.active { color: #1f2329; font-weight: 600; border-bottom-color: #e8590c; }
+  .tab-count { font-family: Consolas, monospace; font-size: 12px; color: #e8590c; }
+  .search-box {
+    width: 268px; height: 30px; border: 1px solid #dcdfe5; border-radius: 3px;
+    display: flex; align-items: center; padding: 0 10px; color: #8a9099; font-size: 12px;
+    background: #fff;
+  }
+  .order-table { width: 100%; border-collapse: collapse; }
+  .order-table th {
+    text-align: left; font-weight: 500; font-size: 12px; color: #646a73;
+    background: #fafbfc; height: 34px; padding: 0 14px; border-bottom: 1px solid #e3e5e8;
+  }
+  .order-table td {
+    height: 52px; padding: 0 14px; border-bottom: 1px solid #f0f1f3; font-size: 13px; color: #1f2329;
+  }
+  .order-table tr:last-child td { border-bottom: none; }
+  .order-table tr.sel td { background: #fff7f2; border-bottom-color: #f5e2d6; }
+  .order-table tr.sel td:first-child { border-left: 3px solid #e8590c; padding-left: 11px; }
+  .table-no { font-weight: 600; font-size: 14px; }
+  .money { font-family: Consolas, monospace; font-weight: 600; font-size: 14px; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .st-done { color: #2b8a3e; } .st-done .dot { background: #2f9e44; }
+  .st-ing { color: #b26a00; } .st-ing .dot { background: #f08c00; }
+  .muted { color: #8a9099; font-size: 12px; }
+
+  /* 左下：选中订单明细，与订单号列表合一逻辑，不重复大字订单号 */
+  .detail-panel { margin-top: 14px; }
+  .detail-head {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; border-bottom: 1px solid #e3e5e8;
+  }
+  .detail-title { font-size: 14px; font-weight: 600; }
+  .detail-sub { font-weight: 400; font-size: 12px; color: #8a9099; margin-left: 10px; }
+  .link-act { color: #4e5560; font-size: 12px; margin-left: 14px; }
+  .item-table { width: 100%; border-collapse: collapse; }
+  .item-table th {
+    text-align: left; font-weight: 500; font-size: 12px; color: #646a73;
+    background: #fafbfc; height: 32px; padding: 0 14px; border-bottom: 1px solid #e3e5e8;
+  }
+  .item-table td {
+    height: 40px; padding: 0 14px; border-bottom: 1px solid #f2f3f5; font-size: 13px;
+  }
+  .item-table tr:last-child td { border-bottom: none; }
+  .r { text-align: right; }
+  .detail-foot {
+    height: 42px; background: #fafbfc; border-top: 1px solid #e3e5e8;
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; gap: 22px; font-size: 12px; color: #646a73;
+  }
+
+  /* 右：结算面板 */
+  .settle-panel { padding: 18px 18px 16px; }
+  .settle-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .settle-title { font-size: 14px; font-weight: 600; }
+  .settle-table-tag { font-size: 12px; color: #646a73; }
+
+  .amount-box {
+    border-bottom: 1px solid #f0f1f3; padding-bottom: 14px; margin-bottom: 14px;
+  }
+  .amount-label { font-size: 12px; color: #646a73; margin-bottom: 4px; }
+  .amount-big { font-family: Consolas, monospace; font-size: 34px; font-weight: 700; color: #1f2329; letter-spacing: -0.5px; }
+  .amount-big .cur { font-size: 20px; margin-right: 2px; font-weight: 600; }
+  .amount-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: #8a9099; }
+
+  .field-block { margin-bottom: 14px; }
+  .field-label { display: flex; justify-content: space-between; font-size: 12px; color: #4e5560; margin-bottom: 8px; }
+
+  .member-bar {
+    border: 1px solid #e3e5e8; background: #fafbfc; border-radius: 3px; padding: 9px 10px;
+  }
+  .member-row1 { display: flex; align-items: center; justify-content: space-between; }
+  .member-phone { font-family: Consolas, monospace; font-size: 13px; font-weight: 600; margin-left: 8px; }
+  .member-bal { font-size: 12px; color: #4e5560; }
+  .member-bal b { font-family: Consolas, monospace; color: #1f2329; }
+  .member-change { font-size: 11px; color: #646a73; }
+  .plain-btn {
+    border: 1px solid #dcdfe5; background: #fff; color: #4e5560; font-size: 12px;
+    padding: 3px 9px; border-radius: 3px;
+  }
+
+  .pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pay-cell {
+    height: 52px; border: 1px solid #dcdfe5; border-radius: 3px; background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: #1f2329; font-size: 13px;
+  }
+  .pay-cell .k { font-size: 10px; color: #9aa0a8; font-family: Consolas, monospace; }
+  .pay-cell.on {
+    border: 1px solid #e8590c; background: #fff7f2; color: #e8590c; font-weight: 600;
+  }
+  .pay-cell.on .k { color: #e8590c; }
+  .pay-hint { font-size: 12px; color: #2b8a3e; margin-top: 7px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .input-mock {
+    height: 32px; border: 1px solid #dcdfe5; border-radius: 3px; background: #fff;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 13px;
+  }
+  .seg { display: flex; border: 1px solid #dcdfe5; border-radius: 3px; overflow: hidden; height: 32px; }
+  .seg span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #646a73; background: #fff; }
+  .seg span + span { border-left: 1px solid #dcdfe5; }
+  .seg span.on { background: #fff7f2; color: #e8590c; font-weight: 500; }
+
+  .summary { border-top: 1px solid #e3e5e8; padding-top: 12px; margin-top: 4px; }
+  .sum-line { display: flex; justify-content: space-between; font-size: 12px; color: #646a73; margin-bottom: 6px; }
+  .pay-btn {
+    margin-top: 10px; height: 48px; background: #e8590c; color: #fff; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 16px; font-weight: 600;
+  }
+  .pay-btn .num { font-size: 17px; }
+  .after-pay { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #646a73; }
+  .cb { display: inline-flex; align-items: center; gap: 6px; }
+  .cb-box { width: 13px; height: 13px; border-radius: 2px; background: #e8590c; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="aside">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e8590c" stroke-width="1.8">
+        <path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M13.5 7c0-1.5 1.5-1.5 1.5-3"/>
+      </svg>
+      <div>
+        <div class="brand-name">连锁餐饮</div>
+        <div class="brand-sub">点单收银系统</div>
+      </div>
+    </div>
+    <div class="nav">
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>管理后台</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 9h2M13 9h4M7 14h6"/></svg>桌台管理</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg>菜品管理</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/></svg>订单管理</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg>员工账号</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="12" cy="12" r="2.5"/></svg>会员管理</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>统计报表</div>
+      <div class="nav-sep"></div>
+      <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 10h20"/></svg>收银台</div>
+      <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8"/></svg>后厨看板</div>
+    </div>
+    <div class="aside-foot"><span>一号店（演示店）</span><span>在线</span></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">收银 / <b>收银台</b></div>
+      <div class="top-right">
+        <span>一号店（演示店）</span>
+        <span class="sep"></span>
+        <span class="user">张店长（店长）</span>
+        <span class="sep"></span>
+        <span>退出登录</span>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div class="page-title">收银台 <span class="tag-plain">当班中 · 开班 08:30</span></div>
+        <div class="page-links"><span>退款与取消</span><span>交班对账</span><span>小票补打</span></div>
+      </div>
+
+      <div class="workbench">
+        <div>
+          <div class="panel">
+            <div class="list-toolbar">
+              <div class="tabs">
+                <div class="tab active">待结账 <span class="tab-count">3</span></div>
+                <div class="tab">全部桌台</div>
+              </div>
+              <div class="search-box">扫码枪 / 输入桌号或订单号</div>
+            </div>
+            <table class="order-table">
+              <thead>
+                <tr><th style="width:90px">桌台</th><th style="width:196px">订单号</th><th>菜品摘要</th><th style="width:104px">状态</th><th class="r" style="width:110px">应收</th></tr>
+              </thead>
+              <tbody>
+                <tr class="sel">
+                  <td class="table-no">A03</td>
+                  <td class="num" style="font-size:12px;color:#4e5560">S001202701020031</td>
+                  <td class="muted" style="font-size:13px;color:#4e5560">小炒黄牛肉 等 4 项</td>
+                  <td><span class="st-done"><span class="dot"></span>已出餐</span></td>
+                  <td class="r money">¥90.00</td>
+                </tr>
+                <tr>
+                  <td class="table-no">A05</td>
+                  <td class="num" style="font-size:12px;color:#4e5560">S001202701020029</td>
+                  <td class="muted" style="font-size:13px;color:#4e5560">招牌红烧肉 等 3 项</td>
+                  <td><span class="st-done"><span class="dot"></span>已出餐</span></td>
+                  <td class="r money">¥142.00</td>
+                </tr>
+                <tr>
+                  <td class="table-no">A12</td>
+                  <td class="num" style="font-size:12px;color:#4e5560">S001202701020027</td>
+                  <td class="muted" style="font-size:13px;color:#4e5560">扬州炒饭 等 5 项</td>
+                  <td><span class="st-done"><span class="dot"></span>已出餐</span></td>
+                  <td class="r money">¥96.00</td>
+                </tr>
+                <tr>
+                  <td class="table-no">A08</td>
+                  <td class="num" style="font-size:12px;color:#4e5560">S001202701020032</td>
+                  <td class="muted" style="font-size:13px;color:#4e5560">清蒸鲈鱼 等 6 项</td>
+                  <td><span class="st-ing"><span class="dot"></span>2 单制作中</span></td>
+                  <td class="r money" style="color:#8a9099">¥218.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel detail-panel">
+            <div class="detail-head">
+              <div class="detail-title">A03 点菜单<span class="detail-sub">下单 2027-01-02 12:32:08 · 2 人</span></div>
+              <div><span class="link-act">加菜</span><span class="link-act">退菜 / 赠菜</span></div>
+            </div>
+            <table class="item-table">
+              <thead>
+                <tr><th>菜品</th><th style="width:90px">规格</th><th class="r" style="width:100px">单价</th><th class="r" style="width:70px">数量</th><th class="r" style="width:100px">小计</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>小炒黄牛肉</td><td class="muted">例</td><td class="r num">¥42.00</td><td class="r num">×1</td><td class="r num">¥42.00</td></tr>
+                <tr><td>招牌红烧肉</td><td class="muted">小份</td><td class="r num">¥28.00</td><td class="r num">×1</td><td class="r num">¥28.00</td></tr>
+                <tr><td>蒜蓉时蔬</td><td class="muted">份</td><td class="r num">¥16.00</td><td class="r num">×1</td><td class="r num">¥16.00</td></tr>
+                <tr><td>米饭</td><td class="muted">碗</td><td class="r num">¥2.00</td><td class="r num">×2</td><td class="r num">¥4.00</td></tr>
+                <tr><td>酸梅汁</td><td class="muted">杯</td><td class="r num">¥5.00</td><td class="r num">×2</td><td class="r num">¥10.00</td></tr>
+              </tbody>
+            </table>
+            <div class="detail-foot"><span>共 5 项 · 数量 7 份 · 无退菜</span><span>明细合计 <b class="num" style="color:#1f2329;font-size:13px">¥100.00</b></span></div>
+          </div>
+        </div>
+
+        <div class="panel settle-panel">
+          <div class="settle-head">
+            <span class="settle-title">结算</span>
+            <span class="settle-table-tag">A03 桌 · 单号尾号 0031</span>
+          </div>
+
+          <div class="amount-box">
+            <div class="amount-label">应收金额（整单 9 折）</div>
+            <div class="amount-big"><span class="cur">¥</span>90.00</div>
+            <div class="amount-meta"><span>明细合计 ¥100.00</span><span>已优惠 -¥10.00</span></div>
+          </div>
+
+          <div class="field-block">
+            <div class="field-label"><span>支付方式</span><span class="muted">点击或按数字键 1–5</span></div>
+            <div class="pay-grid">
+              <div class="pay-cell"><span>微信</span><span class="k">1</span></div>
+              <div class="pay-cell"><span>支付宝</span><span class="k">2</span></div>
+              <div class="pay-cell"><span>现金</span><span class="k">3</span></div>
+              <div class="pay-cell"><span>银行卡</span><span class="k">4</span></div>
+              <div class="pay-cell on"><span>会员储值</span><span class="k">5</span></div>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <div class="field-label"><span>会员储值扣款账户</span><span class="muted">更换 / 清除</span></div>
+            <div class="member-bar">
+              <div class="member-row1">
+                <div><span style="color:#4e5560;font-size:12px">会员</span><span class="member-phone">138****4779</span></div>
+                <div class="member-bal">卡内余额 <b>¥100.01</b></div>
+              </div>
+              <div class="member-row1" style="margin-top:6px;padding-top:6px;border-top:1px dashed #e3e5e8">
+                <span class="member-change">本次扣款 ¥90.00</span>
+                <span class="member-change">扣后余额 <b class="num" style="color:#1f2329">¥10.01</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-block two-col">
+            <div>
+              <div class="field-label"><span>整单折扣</span></div>
+              <div class="input-mock"><span class="num">90</span><span class="muted">%</span></div>
+            </div>
+            <div>
+              <div class="field-label"><span>抹零</span></div>
+              <div class="seg"><span class="on">不抹零</span><span>抹到元</span></div>
+            </div>
+          </div>
+
+          <div class="summary">
+            <div class="sum-line"><span>优惠合计</span><span class="num">-¥10.00</span></div>
+            <div class="sum-line" style="font-size:13px;color:#1f2329;font-weight:600"><span>本次收款</span><span class="num" style="font-size:14px">¥90.00</span></div>
+            <div class="pay-btn">收款 <span class="num">¥90.00</span></div>
+            <div class="after-pay">
+              <span class="cb"><span class="cb-box">✓</span>收款后自动打印小票</span>
+              <span>快捷键 Enter</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

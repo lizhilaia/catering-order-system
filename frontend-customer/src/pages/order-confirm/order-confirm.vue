@@ -230,7 +230,7 @@ function viewProgress() {
 }
 .line-amount {
   font-size: 30rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .stepper {
   display: flex;
@@ -243,7 +243,7 @@ function viewProgress() {
   height: 52rpx;
   line-height: 48rpx;
   text-align: center;
-  border-radius: 26rpx;
+  border-radius: 16rpx;
   border: 2rpx solid #e5e5e5;
   font-size: 30rpx;
   color: #1a1a1a;
@@ -267,7 +267,7 @@ function viewProgress() {
 .total {
   font-size: 36rpx;
   font-weight: 700;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .section-title {
   font-size: 26rpx;
@@ -280,13 +280,13 @@ function viewProgress() {
   padding: 20rpx;
   box-sizing: border-box;
   background: #f7f7f7;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   font-size: 26rpx;
 }
 .error {
   margin: 0 24rpx 24rpx;
   padding: 20rpx 24rpx;
-  border-radius: 12rpx;
+  border-radius: 8rpx;
   background: #fff2f0;
   color: #d4380d;
   font-size: 26rpx;
@@ -301,7 +301,7 @@ function viewProgress() {
   justify-content: space-between;
   padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
   background: #ffffff;
-  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.06);
+  border-top: 1rpx solid #f0f0f0;
 }
 .submit-amount {
   display: flex;
@@ -313,7 +313,7 @@ function viewProgress() {
   height: 88rpx;
   line-height: 88rpx;
   margin-top: 32rpx;
-  border-radius: 44rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   font-size: 30rpx;
@@ -350,7 +350,7 @@ function viewProgress() {
   color: #1a1a1a;
 }
 .value--price {
-  color: #ff4d2d;
+  color: #ff6b35;
   font-weight: 700;
 }
 .tip {

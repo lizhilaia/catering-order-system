@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import type { FormInstance, FormRules } from 'element-plus'
-import { Bowl, CircleCheck, Lock, User } from '@element-plus/icons-vue'
+import { Bowl, Lock, User } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { landingPathForRole } from '@/router/landing'
 import { ApiError } from '@/api/http'
@@ -77,7 +77,6 @@ async function submit() {
         <p class="brand-sub">总部 / 店长 / 收银员统一入口</p>
         <ul class="brand-points">
           <li v-for="point in BRAND_POINTS" :key="point" class="brand-point">
-            <el-icon class="brand-point-icon"><CircleCheck /></el-icon>
             <span>{{ point }}</span>
           </li>
         </ul>
@@ -85,8 +84,7 @@ async function submit() {
 
       <section class="login-form">
         <h2 class="form-title">登录</h2>
-        <p class="form-subtitle">欢迎回来，请使用门店账号登录</p>
-        <span class="form-accent" aria-hidden="true"></span>
+        <p class="form-subtitle">使用总部或门店账号登录</p>
 
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
           <el-form-item label="用户名" prop="username">
@@ -112,7 +110,6 @@ async function submit() {
 
         <div class="demo-box" data-testid="demo-accounts">
           <div class="demo-head">
-            <el-icon class="demo-icon"><CircleCheck /></el-icon>
             <span class="demo-title">演示账号</span>
           </div>
           <p class="demo-desc">点击角色自动填入账号与密码，再点「登录」</p>
@@ -136,136 +133,64 @@ async function submit() {
 </template>
 
 <style scoped>
+/*
+ * I-26 去模板化：平面色块 + 1px 细边框 + 4px 小圆角。
+ * 去掉渐变、光斑、点阵、玻璃拟态与投影；品牌暖橙只用于主按钮等动作强调。
+ */
 .login-page {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
   padding: var(--space-6);
-  overflow: hidden;
-  background:
-    radial-gradient(900px 520px at 10% 15%, var(--brand-100) 0%, transparent 62%),
-    radial-gradient(720px 440px at 90% 85%, var(--brand-50) 0%, transparent 60%),
-    var(--bg-page);
-}
-
-/* 极淡点阵纹理，仅作背景层次，不干扰表单阅读 */
-.login-page::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgba(232, 89, 12, 0.1) 1px, transparent 1px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 70%);
-  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 70%);
+  overflow-x: hidden;
+  background: #f4f5f7;
 }
 
 .login-panel {
-  position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: 1.05fr 1fr;
   width: 100%;
   max-width: 960px;
-  border: 1px solid var(--brand-100);
-  border-radius: 20px;
-  background: var(--bg-surface);
-  box-shadow:
-    0 24px 60px rgba(16, 24, 40, 0.12),
-    0 4px 12px rgba(16, 24, 40, 0.06);
+  border: 1px solid #e3e5e8;
+  border-radius: 4px;
+  background: #fff;
   overflow: hidden;
-  animation: login-rise 0.35s ease-out both;
 }
 
-@keyframes login-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* 左栏：深炭灰纯色平面，无渐变无装饰圆 */
 .login-brand {
-  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 44px 40px;
+  padding: 36px 40px;
   color: #fff;
-  overflow: hidden;
-  background: linear-gradient(150deg, var(--brand-500) 0%, var(--brand-700) 100%);
-}
-
-/* 右上柔光 + 左下双层圆环，纯装饰 */
-.login-brand::before {
-  content: '';
-  position: absolute;
-  top: -110px;
-  right: -110px;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 70%);
-  pointer-events: none;
-}
-
-.login-brand::after {
-  content: '';
-  position: absolute;
-  bottom: -140px;
-  left: -100px;
-  width: 280px;
-  height: 280px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow:
-    0 0 0 42px rgba(255, 255, 255, 0.05),
-    0 0 0 84px rgba(255, 255, 255, 0.04);
-  pointer-events: none;
-}
-
-.login-brand > * {
-  position: relative;
-  z-index: 1;
+  background: #1f2329;
 }
 
 .brand-logo {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: var(--space-5);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 8px 20px rgba(120, 40, 0, 0.22);
-  backdrop-filter: blur(6px);
-  font-size: 26px;
+  margin-bottom: 16px;
+  font-size: 32px;
+  color: #e8590c;
 }
 
 .brand-title {
-  margin: 0 0 10px;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.25;
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
   letter-spacing: 0.5px;
+  color: #fff;
 }
 
 .brand-sub {
-  margin: 0 0 28px;
-  font-size: 15px;
+  margin: 0 0 24px;
+  font-size: 13px;
   letter-spacing: 0.3px;
-  color: rgba(255, 255, 255, 0.86);
+  color: #b8bdc5;
 }
 
 .brand-points {
@@ -274,96 +199,80 @@ async function submit() {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
+/* 卖点改平铺列表行：1px 细线分隔，无玻璃胶囊与图标 */
 .brand-point {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(4px);
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px solid #2d323a;
   font-size: 13px;
   line-height: 1.5;
-  color: #fff;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  color: #d5d9df;
 }
 
-.brand-point:hover {
-  background: rgba(255, 255, 255, 0.17);
-  transform: translateX(2px);
+.brand-point:last-child {
+  border-bottom: 1px solid #2d323a;
 }
 
-.brand-point-icon {
+.brand-point::before {
+  content: '';
   flex: none;
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.92);
+  width: 4px;
+  height: 4px;
+  background: #e8590c;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 40px 44px;
+  padding: 32px 40px;
+  background: #fff;
 }
 
 .form-title {
   margin: 0;
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   line-height: 1.3;
-  color: var(--el-text-color-primary);
+  color: #1f2329;
 }
 
 .form-subtitle {
-  margin: 6px 0 0;
+  margin: 6px 0 20px;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.form-accent {
-  display: block;
-  width: 36px;
-  height: 3px;
-  margin: 14px 0 22px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--brand-500), var(--brand-300));
+  color: #646a73;
 }
 
 .login-form :deep(.el-form-item) {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .login-form :deep(.el-form-item__label) {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
-  color: var(--el-text-color-regular);
+  color: #4e5560;
 }
 
 .login-form :deep(.el-input__wrapper) {
-  padding: 4px 12px;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-  box-shadow: 0 0 0 1px var(--border-subtle) inset;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #dcdfe5 inset;
+  transition: box-shadow 0.15s ease;
 }
 
 .login-form :deep(.el-input__wrapper:hover) {
-  background: #fff;
-  box-shadow: 0 0 0 1px var(--brand-300) inset;
+  box-shadow: 0 0 0 1px #f4ac86 inset;
 }
 
 .login-form :deep(.el-input__wrapper.is-focus) {
-  background: #fff;
-  box-shadow:
-    0 0 0 1px var(--brand-500) inset,
-    0 0 0 3px rgba(232, 89, 12, 0.12);
+  box-shadow: 0 0 0 1px #e8590c inset;
 }
 
 .login-form :deep(.el-input__inner) {
@@ -374,40 +283,37 @@ async function submit() {
 .login-btn.el-button {
   width: 100%;
   height: 44px;
-  margin-top: 6px;
+  margin-top: 2px;
   border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
-  box-shadow: 0 6px 16px rgba(232, 89, 12, 0.28);
+  border-radius: 4px;
+  background: #e8590c;
+  box-shadow: none;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 1px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
-.login-btn.el-button:hover {
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
-  box-shadow: 0 8px 20px rgba(232, 89, 12, 0.34);
-  filter: brightness(1.05);
-  transform: translateY(-1px);
+.login-btn.el-button:hover,
+.login-btn.el-button:focus {
+  background: #d04a06;
 }
 
 .login-btn.el-button:active {
-  box-shadow: 0 4px 10px rgba(232, 89, 12, 0.26);
-  transform: translateY(0);
+  background: #ba470a;
 }
 
 .login-btn.el-button:focus-visible {
-  outline: 3px solid rgba(232, 89, 12, 0.32);
-  outline-offset: 2px;
+  outline: 2px solid rgba(232, 89, 12, 0.4);
+  outline-offset: 1px;
 }
 
+/* 演示账号：白底 1px 边框平面区块（去掉浅橙底盒中盒） */
 .demo-box {
-  margin-top: var(--space-5);
-  padding: 14px 16px 16px;
-  border: 1px solid var(--brand-100);
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, #fffaf6 0%, var(--brand-50) 100%);
+  margin-top: 16px;
+  padding: 12px 14px 14px;
+  border: 1px solid #e3e5e8;
+  border-radius: 4px;
+  background: #fff;
 }
 
 .demo-head {
@@ -416,103 +322,91 @@ async function submit() {
   gap: 6px;
 }
 
-.demo-icon {
-  font-size: 15px;
-  color: var(--brand-500);
-}
-
 .demo-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--brand-700);
+  color: #1f2329;
 }
 
 .demo-desc {
-  margin: 4px 0 12px;
+  margin: 4px 0 10px;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: #646a73;
 }
 
 .demo-chips {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .demo-chip {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
-  padding: 10px 12px;
-  border: 1px solid var(--brand-200);
-  border-radius: 10px;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #dcdfe5;
+  border-radius: 3px;
   background: #fff;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .demo-chip:hover {
-  border-color: var(--brand-400);
-  background: #fffdfb;
-  box-shadow: 0 6px 14px rgba(232, 89, 12, 0.14);
-  transform: translateY(-2px);
-}
-
-.demo-chip:active {
-  transform: translateY(0);
+  border-color: #e8590c;
+  background: #fff7f2;
 }
 
 .demo-chip:focus-visible {
-  outline: 3px solid rgba(232, 89, 12, 0.3);
-  outline-offset: 2px;
+  outline: 2px solid rgba(232, 89, 12, 0.35);
+  outline-offset: 1px;
 }
 
 .demo-chip-role {
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: #1f2329;
 }
 
 .demo-chip-user {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: #646a73;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* 窄屏：上下堆叠（收起卖点列表），保证 375×812 下输入框与登录按钮都在可视区 */
 @media (max-width: 860px) {
   .login-page {
-    padding: var(--space-4);
+    align-items: flex-start;
+    padding: 12px;
   }
 
   .login-panel {
     grid-template-columns: 1fr;
     max-width: 520px;
-    border-radius: 16px;
   }
 
   .login-brand {
-    padding: 26px 28px;
+    padding: 18px 24px;
   }
 
   .brand-logo {
-    width: 46px;
-    height: 46px;
-    margin-bottom: 12px;
-    border-radius: 13px;
-    font-size: 21px;
+    margin-bottom: 6px;
+    font-size: 26px;
   }
 
   .brand-title {
-    font-size: 23px;
+    margin-bottom: 4px;
+    font-size: 20px;
   }
 
   .brand-sub {
     margin-bottom: 0;
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .brand-points {
@@ -520,25 +414,25 @@ async function submit() {
   }
 
   .login-form {
-    padding: 26px 28px 30px;
+    padding: 18px 24px 22px;
+  }
+
+  .form-title {
+    font-size: 20px;
+  }
+
+  .form-subtitle {
+    margin: 4px 0 14px;
+  }
+
+  .demo-box {
+    margin-top: 14px;
   }
 }
 
 @media (max-width: 520px) {
   .demo-chips {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .login-panel {
-    animation: none;
-  }
-
-  .brand-point,
-  .login-btn.el-button,
-  .demo-chip {
-    transition: none;
   }
 }
 </style>

@@ -106,7 +106,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="门店管理" subtitle="门店信息与营业状态" :icon="Shop">
+  <PageShell title="门店管理" :icon="Shop">
     <template #actions>
       <div class="actions">
 

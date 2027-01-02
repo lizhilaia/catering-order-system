@@ -177,7 +177,7 @@ function backToMenu() {
   font-size: 22rpx;
   color: #ffffff;
   background: #999999;
-  border-radius: 6rpx;
+  border-radius: 8rpx;
   padding: 4rpx 12rpx;
 }
 .desc {
@@ -188,7 +188,7 @@ function backToMenu() {
 }
 .price-row {
   margin-top: 28rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .symbol {
   font-size: 26rpx;
@@ -231,14 +231,14 @@ function backToMenu() {
 }
 .sku-price {
   font-size: 28rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .sku-badge {
   margin-left: 16rpx;
   font-size: 22rpx;
   color: #ffffff;
   background: #999999;
-  border-radius: 6rpx;
+  border-radius: 8rpx;
   padding: 4rpx 10rpx;
 }
 .note {
@@ -256,7 +256,7 @@ function backToMenu() {
   gap: 24rpx;
   padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
   background: #ffffff;
-  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.06);
+  border-top: 1rpx solid #f0f0f0;
 }
 .action-cart {
   display: flex;
@@ -270,13 +270,13 @@ function backToMenu() {
 .action-cart-amount {
   font-size: 30rpx;
   font-weight: 700;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .primary {
   flex: 1;
   height: 88rpx;
   line-height: 88rpx;
-  border-radius: 44rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   font-size: 30rpx;
@@ -299,7 +299,7 @@ function backToMenu() {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
-  border-radius: 40rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;

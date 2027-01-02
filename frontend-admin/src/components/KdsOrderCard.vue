@@ -114,11 +114,12 @@ const readyText = computed(() => formatTime(props.order.readyAt))
   min-width: 0;
   min-height: 280px;
   padding: 18px 20px;
-  border-radius: 14px;
-  border: 2px solid var(--el-border-color-light);
+  /* I-26：卡片圆角 14px→6px、重阴影改 1px 细边框；保留左侧粗色条与大字号高对比 */
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-light);
   border-left: 12px solid var(--tone-color);
   background: #fff;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -211,7 +212,7 @@ const readyText = computed(() => formatTime(props.order.readyAt))
 .order-remark {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--status-warning-bg);
   font-size: 27px;
   overflow-wrap: anywhere;

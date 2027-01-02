@@ -234,7 +234,7 @@ function backToMenu() {
 }
 .status-tag {
   padding: 6rpx 20rpx;
-  border-radius: 24rpx;
+  border-radius: 8rpx;
   font-size: 24rpx;
   color: #ffffff;
   background: #999999;
@@ -270,7 +270,7 @@ function backToMenu() {
 .terminal-tip {
   margin-bottom: 20rpx;
   padding: 16rpx 20rpx;
-  border-radius: 12rpx;
+  border-radius: 8rpx;
   background: #f5f5f5;
   color: #666666;
   font-size: 24rpx;
@@ -349,7 +349,7 @@ function backToMenu() {
 }
 .line-amount {
   font-size: 28rpx;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .line-qty {
   margin-top: 8rpx;
@@ -370,7 +370,7 @@ function backToMenu() {
 .total {
   font-size: 34rpx;
   font-weight: 700;
-  color: #ff4d2d;
+  color: #ff6b35;
 }
 .remark {
   font-size: 26rpx;
@@ -390,7 +390,7 @@ function backToMenu() {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
-  border-radius: 40rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;
@@ -415,7 +415,7 @@ function backToMenu() {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
-  border-radius: 40rpx;
+  border-radius: 16rpx;
   background: #ff6b35;
   color: #ffffff;
   border: none;

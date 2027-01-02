@@ -53,7 +53,7 @@ const greeting = computed(() => {
 </script>
 
 <template>
-  <PageShell title="管理后台" subtitle="门店、桌台、菜品、订单与账号的统一入口" :icon="HomeFilled">
+  <PageShell title="管理后台" :icon="HomeFilled">
     <section class="hero">
       <div class="hero-text">
         <h2 class="hero-title">{{ greeting }}，{{ userStore.displayName }}</h2>
@@ -95,24 +95,26 @@ const greeting = computed(() => {
 </template>
 
 <style scoped>
+/* 欢迎横幅：I-26 去渐变，改纯色平面 + 1px 细边框 */
 .hero {
-  padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--brand-50) 0%, var(--brand-100) 100%);
-  border: 1px solid var(--brand-200);
+  padding: 16px 20px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--el-color-primary);
 }
 
 .hero-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-xl);
+  margin: 0 0 6px;
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--brand-700);
+  color: #1f2329;
 }
 
 .hero-sub {
   margin: 0;
-  font-size: var(--text-base);
-  color: var(--el-text-color-regular);
+  font-size: var(--text-sm);
+  color: #646a73;
 }
 
 .identity {
@@ -137,37 +139,38 @@ const greeting = computed(() => {
 .shortcut {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  gap: 12px;
+  padding: 14px 16px;
   text-align: left;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
+  border-radius: 4px;
+  box-shadow: none;
   cursor: pointer;
-  transition:
-    box-shadow var(--el-transition-duration-fast, 0.2s) ease,
-    border-color var(--el-transition-duration-fast, 0.2s) ease,
-    transform var(--el-transition-duration-fast, 0.2s) ease;
+  transition: border-color 0.15s ease;
 }
 
 .shortcut:hover {
   border-color: var(--el-color-primary);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
 }
 
+/* 图标块改中性灰底，hover 才用主色（不再整页橙色小方块） */
 .shortcut-icon {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: var(--el-color-primary-light-9);
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: #f4f5f7;
+  color: #646a73;
+  font-size: var(--text-md);
+}
+
+.shortcut:hover .shortcut-icon {
+  background: #fff7f2;
   color: var(--el-color-primary);
-  font-size: var(--text-lg);
 }
 
 .shortcut-body {

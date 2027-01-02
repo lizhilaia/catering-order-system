@@ -4,6 +4,10 @@
  * 选择器用 html:root（特异性 0,1,1）而不是 :root（0,1,0）：
  * Element Plus 的 base.css 由各组件的 style/css.mjs 按需注入，顺序不固定，
  * 同级 :root 声明谁后加载谁生效；html:root 稳定胜出，不依赖 import 顺序。
+ *
+ * I-26 视觉规范（门店工具软件风格）：保留品牌暖橙只作动作强调色；
+ * 圆角收敛到 3–4px、普通卡片/表格一律无阴影改 1px 细边框，
+ * 阴影 token 只留给弹窗/抽屉/下拉浮层。
  */
 
 /* ------------------------------------------------------------------ */
@@ -30,9 +34,9 @@ html:root {
   --el-color-primary-light-9: #fdeee7;
   --el-color-primary-dark-2: #ba470a;
 
-  /* 圆角：Element 默认 4px 偏硬，统一抬一档 */
-  --el-border-radius-base: 8px;
-  --el-border-radius-small: 6px;
+  /* 圆角：I-26 统一收敛为 4px（小控件 3px），对齐门店工具的高密度观感 */
+  --el-border-radius-base: 4px;
+  --el-border-radius-small: 3px;
   --el-border-radius-round: 20px;
 }
 
@@ -70,13 +74,14 @@ html:root {
   --space-6: 24px;
   --space-8: 32px;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
   --radius-pill: 999px;
 
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  /* 平面规范：普通卡片与表格不用阴影（container 用 1px 边框），仅浮层保留 */
+  --shadow-xs: none;
+  --shadow-sm: none;
   --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
 
@@ -91,8 +96,8 @@ html:root {
   /* 页面灰底 + 卡片白底，靠对比形成层次（原先整页纯白，卡片与页面糊在一起） */
   --bg-page: #f5f6f8;
   --bg-surface: #ffffff;
-  --bg-subtle: #fafafa;
-  --border-subtle: #ebeef5;
+  --bg-subtle: #fafbfc;
+  --border-subtle: #e3e5e8;
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif;
