@@ -1,0 +1,105 @@
+============ I-26 前端 UI 去模板化与视觉统一实测 时间=2027-01-02T15:28:54.456Z ============
+PASS  后端健康检查 up — code=0 status=up
+PASS  管理端 dev server 可访问 — status=200
+PASS  顾客端 H5 dev server 可访问 — status=200
+PASS  动态查询门店 S001 — S001.id=1 一号店（演示店）
+门店动态解析: S001(id=1 一号店（演示店）)
+测试前快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  临时会员开卡成功（199 测试号段） — id=29 phone=19903734456
+PASS  临时会员模拟充值 300.00 成功（供收银台选会员截屏） — balance=300
+PASS  店长创建临时收银员账号（用于现金结算对照单，结束后删除） — id=20 username=i26c_eku4zc
+PASS  动态选中 2 张空闲桌（status=0，避开演示重点桌；不清空既有桌台状态） — A03(id=4) A05(id=6)
+PASS  桌台列表实时二维码换取访客令牌成功 — 已换 2/2
+PASS  从顾客端菜单选中可售且库存≥2 的规格 — 扬州炒饭/小份 skuId=8 stock=37
+PASS  桌 A：顾客扫码下单 → KDS 接单/出餐（READY，留待 POS 结算页与 KDS 截图，不结算） — orderNo=S001202701020026 orderId=60 pay=15 table=A03
+PASS  桌 B：顾客扫码下单 → KDS 接单/出餐（READY） — orderNo=S001202701020027 orderId=61 pay=15 table=A05
+PASS  临时收银员开班成功（供桌 B 现金结算） — shiftId=18 shiftNo=SF17989037351688266
+PASS  桌 B 现金结算成功（status=3，供订单管理「补打小票」截屏） — orderStatus=3 pay=15
+
+--- A1. 登录页（去模板化 / 演示卡填入 / 1366 与 375 响应式） ---
+PASS  .login-page 纯色 #f4f5f7 且无任何渐变（backgroundImage=none） — bgImage=none bg=rgb(244, 245, 247)
+PASS  .login-brand 深炭灰 #1f2329 纯色且无渐变/光晕（backgroundImage=none） — bgImage=none bg=rgb(31, 35, 41)
+PASS  登录面板为平面白底细边框（4px 圆角、无大阴影） — radius=4px shadow=none
+PASS  4 张演示账号卡及 .demo-chip-role/.demo-chip-user 子元素齐全 — ids=[demo-chip-admin,demo-chip-manager01,demo-chip-cashier01,demo-chip-manager02] roles=[总部管理员,店长,收银员,二号店店长]
+PASS  登录页 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  登录页控制台无 error/exception — 0 条
+PASS  截图 login-1366.png（去模板化登录页） — 1366×768
+PASS  点击 demo-chip-manager02 一键填入账号与非空密码（不点登录） — username=manager02 passwordLen=9 path=/login
+PASS  登录页 375×812 无横向滚动（上下堆叠、卖点列表收起） — scrollWidth=375 innerWidth=375 brandPoints=none
+PASS  登录页 375×812 账号/密码输入框与登录按钮均在可视区内且可直接点击 — inputs=[{"top":227,"bottom":263,"left":69,"right":328,"w":259,"h":36},{"top":302,"bottom":338,"left":69,"right":306,"w":237,"h":36}] hit=[true,true] btn={"top":358,"bottom":402,"left":37,"right":338,"w":301,"h":44} btnHit=true vh=812
+
+--- A2/B. 壳层与订单管理（侧栏选中态 / 平面表格 / 补打小票入口） ---
+PASS  侧栏 .el-menu-item.is-active 不再是整片实橙，且左侧 3px 橙竖条（inset box-shadow） — menu=订单管理 bg=rgb(43, 47, 55) shadow=rgb(232, 89, 12) 3px 0px 0px 0px inset
+PASS  壳层尺寸：侧栏 208px、顶栏 48px — aside=208px header=48px
+PASS  .el-table 平面化：box-shadow none、4px 圆角、1px 细边框 — shadow=none radius=4px border=1px solid
+PASS  已结账订单行显示「补打小票」，未结账订单行不显示（I-25 入口与 canReprintReceipt 逻辑不动） — settledHasReprint=true unsettledFound=true unsettledHasReprint=false labels=[补打小票]
+PASS  订单管理 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  订单管理页 window.__appErrors() 为空 — appErrors=0
+PASS  订单管理页控制台无 error/exception — 0 条
+PASS  截图 admin-orders.png（店长视角：侧栏 + 平面表格 + 补打小票按钮） — 1366×768
+
+--- B. 会员管理（平面表格 + 临时会员） ---
+PASS  会员管理列表显示临时会员且表格平面（box-shadow none / 4px） — row=19903734456 I26视觉会员 一号店（演示店） ¥300.00 ¥300.00 ¥0.00 正常 2027-01-02 23:28:54 充值 流水 停用 shadow=none radius=4px
+PASS  会员管理 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  会员管理页 window.__appErrors() 为空且控制台无 error — appErrors=0 consoleErrors=0
+PASS  截图 members-admin.png（平面会员管理页） — 1366×768
+
+--- A3/B. 报表页（KPI 平面卡片 / forecast-algo 单行 / 指标按钮切换） ---
+PASS  forecast-algo 可见、含「最小二乘线性回归」且收敛为单行（高度 ≤40px） — text="模型：最小二乘线性回归 · 近 14 天拟合 · 回测留 3 天" height=20 width=279
+PASS  页面不再出现重复文案「最小二乘线性回归 — 最小二乘线性回归」 — duplicate=false
+PASS  KPI 卡平面化：4px 圆角、无阴影、数值 24px 加粗 tabular-nums — radius=4px shadow=none font=24px weight=700 numerals=tabular-nums
+PASS  普通 .el-card 平面化：4px 圆角、box-shadow none — radius=4px shadow=none
+PASS  el-radio-button 根因修复生效（排序与预测指标按钮均有 1px 实线边框，非原生小圆圈） — sort=1px solid metric=1px solid
+PASS  默认选中「净营业额」（forecast-metric-net 带 is-active） — netActive=true ordersActive=false
+PASS  点击 forecast-metric-orders 切换选中态；有曲线时 data-metric=orderCount，样本不足时如实空态 — {"ordersActive":true,"netActive":false,"hasSvg":false,"metric":null,"empty":true,"accuracy":"回测误差：样本不足"}
+PASS  报表页 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  报表页 window.__appErrors() 为空 — appErrors=0
+PASS  报表页控制台无 error/exception — 0 条
+PASS  截图 report-forecast.png（平面 KPI + 预测卡 + 按钮化指标切换） — 1366×768
+
+--- A4/B. 收银结算页（会员储值选中态 / 双行主按钮 / 金额一致） ---
+PASS  支付方式容器 .methods 计算样式为 grid 且三列（gap 8px 网格） — display=grid cols="120.656px 120.672px 120.656px"
+PASS  选中项为「会员储值」且 .el-radio-button__inner 四边 1px 实线边框、高 ≥48px — active=会员储值 border=1px/1px/1px/1px solid height=52px radius=3px
+PASS  选中态为浅橙底 + 主色文字（非实橙填充）：bg=rgb(255,247,242)、color=rgb(232,89,12) — bg=rgb(255, 247, 242) color=rgb(232, 89, 12)
+PASS  原生 radio input 不可见（opacity=0，不再出现原生小圆圈） — inputOpacity=0
+PASS  主按钮双行显示：上行方式名含「会员储值」、下行「收款 ¥xx」，高 52px — text="会员储值 收款 ¥15.00" height=52px
+PASS  主按钮金额与 pos-amount-pay 数值完全一致（同一 payable 数据源） — pos-amount-pay="¥15.00" buttonDigits=15.00
+PASS  结算面板平面化：宽 400–420px、4px 圆角、box-shadow none — width=408px radius=4px shadow=none
+PASS  应收大字为视觉主体：等宽字体 + 字号 ≥28px + tabular-nums — fontSize=34px numerals=tabular-nums
+PASS  抹零仍为 el-switch、折扣仍为 el-input-number（未替换组件类型） — roundoff=el-switch discount=el-input-number
+PASS  收银结算页 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  收银结算页 window.__appErrors() 为空 — appErrors=0
+PASS  收银结算页控制台无 error/exception — 0 条
+PASS  截图 pos-settle-member.png（选中会员 + 会员储值选中 + 双行收款按钮） — 1366×768
+
+--- A5/B. 后厨看板（6px 卡片 + 修复后的 filter-group 按钮组） ---
+PASS  KDS filter-group 为正常按钮组（1px 实线四边边框 + 非透明背景 + 原生 radio 不可见） — labels=[全部,待接单,制作中,已出餐] border=1px/1px/1px/1px bg=rgb(255, 247, 242) height=52 inputOpacity=0
+PASS  KDS 卡片 6px 圆角、1px 细边框、无重阴影（大字号高对比保留） — cards=4 orderNo=S001202701020026 radius=6px shadow=none border=1px solid
+PASS  截图 kds-filter.png（6px 边框卡片 + filter-group 按钮组同框） — 1366×768
+PASS  点击另一个筛选项能正常切换 active 态（全部 → 已出餐） — before=0 after=3 text=已出餐
+PASS  KDS 页 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  KDS 页 window.__appErrors() 为空 — appErrors=0
+PASS  KDS 页控制台无 error/exception — 0 条
+
+--- C. 顾客 H5（390×844：首页无渐变 / 主色收敛 / 菜单页截图） ---
+PASS  H5 首页顶区无 linear-gradient（纯色 #f7f7f7） — bgImage=none bg=rgb(247, 247, 247)
+PASS  H5 首页主按钮主色收敛到 #ff6b35（rgb(255,107,53)）且圆角非胶囊（≤14px） — bg=rgb(255, 107, 53) radius=8.32px (8.32px)
+PASS  H5 首页 390×844 无横向滚动 — scrollWidth=390 innerWidth=390
+PASS  截图 h5-index.png（顾客 H5 首页 390×844） — 扫码点餐
+PASS  H5 菜单页价格主色统一为 #ff6b35（rgb(255,107,53)），#ff4d2d 已清零 — cards=17 price=rgb(255, 107, 53) table=桌台 A03
+PASS  H5 菜单页加购后购物车条与「去结算」主按钮出现，主色 #ff6b35、圆角收敛（≤14px）、条重阴影已收敛 — checkout=rgb(255, 107, 53) radius=8.32px barRadius=8.32px barShadow=rgba(0, 0, 0, 0.12) 0px 1.04px 4.16px 0px
+PASS  H5 菜单页 390×844 无横向滚动 — scrollWidth=390 innerWidth=390
+PASS  截图 h5-menu.png（顾客 H5 菜单页 390×844，加购 1 件未提交订单） — 购物车仅本地 localStorage
+
+--- D. 清理与残留核对 ---
+清理后快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  清理后演示数据行数快照与测试前一致（16 张表） — 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0 -> 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0
+PASS  清理后既有桌台状态快照与测试前一致 — before=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2 after=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2
+PASS  清理后临时会员/流水/订单/明细/支付/退款/交班/日志残留均为 0 — order/item/payment/refund/member/member_tx/shift/log = 0/0/0/0/0/0/0/0
+PASS  清理后临时收银员账号残留为 0 — temp_users=0
+PASS  清理后规格库存恢复原值，Redis stock 键已删除 — skuId=8 stock=37 (原 37) redis=(absent)
+PASS  桌台锁 catering:lock:table:* 无残留 — scan 结果为空
+PASS  当日共享序号键保留未删除 — key=catering:order:no:S001:20270102 exists=1 value=27 (测试前=25)
+
+截图文件（8 个）: login-1366.png, admin-orders.png, members-admin.png, report-forecast.png, pos-settle-member.png, kds-filter.png, h5-index.png, h5-menu.png
+=============== 汇总：82 通过 / 0 失败（断言 82 条）===============

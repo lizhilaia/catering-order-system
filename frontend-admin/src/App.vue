@@ -96,10 +96,12 @@ async function logout() {
         </nav>
 
         <div class="header-right">
-          <span class="scope">{{ userStore.storeLabel }} · {{ userStore.user?.roleName }}</span>
+          <span class="scope">{{ userStore.storeLabel }}</span>
+          <span class="sep" aria-hidden="true"></span>
           <span class="avatar">{{ avatarText }}</span>
-          <span class="name">{{ userStore.displayName }}</span>
-          <el-button link type="primary" @click="logout">退出</el-button>
+          <span class="name">{{ userStore.displayName }}<template v-if="userStore.user?.roleName">（{{ userStore.user?.roleName }}）</template></span>
+          <span class="sep" aria-hidden="true"></span>
+          <el-button link class="logout" @click="logout">退出登录</el-button>
         </div>
       </header>
 
@@ -116,17 +118,18 @@ async function logout() {
   min-height: 100vh;
 }
 
-/* 侧栏：深色底 + 主色高亮，与白色内容区拉开层次 */
+/* 侧栏：深色平面（I-26：208px，选中态深灰底 + 左侧 3px 橙竖条，不再整片橙填充） */
 .shell-aside {
   --aside-bg: #1f2329;
-  --aside-text: #c9cdd4;
-  --aside-text-dim: #7b818a;
+  --aside-text: #b8bdc5;
+  --aside-text-dim: #8a919b;
   --aside-hover: #2a2f37;
+  --aside-active: #2b2f37;
 
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  width: 220px;
+  width: 208px;
   background: var(--aside-bg);
   transition: width 0.2s ease;
 }
@@ -138,23 +141,23 @@ async function logout() {
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  height: 60px;
-  padding: 0 var(--space-4);
+  gap: 10px;
+  height: 56px;
+  padding: 0 18px;
+  border-bottom: 1px solid #2d323a;
   flex-shrink: 0;
 }
 
+/* 品牌图标去底色：无底单色 Bowl，颜色用品牌暖橙 */
 .brand-logo {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  background: var(--el-color-primary);
-  color: #fff;
-  font-size: var(--text-lg);
+  width: 28px;
+  height: 28px;
+  color: #e8590c;
+  font-size: 24px;
 }
 
 .brand-text {
@@ -186,25 +189,31 @@ async function logout() {
   --el-menu-active-color: #fff;
   --el-menu-hover-bg-color: var(--aside-hover);
   --el-menu-hover-text-color: #fff;
-  --el-menu-item-height: 44px;
+  --el-menu-item-height: 40px;
   --el-menu-border-color: transparent;
 }
 
 .menu-group {
-  padding: var(--space-4) var(--space-5) var(--space-2);
+  padding: 12px 18px 4px;
   font-size: 11px;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
   color: var(--aside-text-dim);
 }
 
+/* 菜单项贴边铺满（margin 0 / 高 40px / 无圆角），对齐门店工具的平面导航 */
 .shell-menu :deep(.el-menu-item) {
-  margin: 2px var(--space-2);
-  border-radius: var(--radius-sm);
+  margin: 0;
+  height: 40px;
+  line-height: 40px;
+  border-radius: 0;
 }
 
+/* 选中态：深灰底 + 左侧 3px 橙竖条 + 白字（折叠态下竖条同样完整） */
 .shell-menu :deep(.el-menu-item.is-active) {
-  background: var(--el-color-primary);
+  background: var(--aside-active);
   color: #fff;
+  font-weight: 500;
+  box-shadow: inset 3px 0 0 #e8590c;
 }
 
 .collapse-btn {
@@ -214,7 +223,7 @@ async function logout() {
   flex-shrink: 0;
   height: 44px;
   border: none;
-  border-top: 1px solid var(--aside-hover);
+  border-top: 1px solid #2b3038;
   background: transparent;
   color: var(--aside-text-dim);
   font-size: var(--text-md);
@@ -234,12 +243,13 @@ async function logout() {
 }
 
 .shell-header {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  height: 60px;
-  padding: 0 var(--space-5);
+  height: 48px;
+  padding: 0 20px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
@@ -248,9 +258,9 @@ async function logout() {
 .crumbs {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--el-text-color-secondary);
+  gap: 6px;
+  font-size: 12px;
+  color: #8a9099;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -260,7 +270,8 @@ async function logout() {
 }
 
 .crumb-current {
-  color: var(--el-text-color-primary);
+  color: #1f2329;
+  font-weight: 500;
 }
 
 .header-right {
@@ -271,29 +282,48 @@ async function logout() {
 }
 
 .scope {
-  font-size: var(--text-sm);
-  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  color: #646a73;
 }
 
 .avatar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-size: var(--text-sm);
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: #eef0f3;
+  color: #4e5560;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .name {
-  font-size: var(--text-base);
-  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 500;
+  color: #1f2329;
+}
+
+/* 顶栏右侧分隔线（门店 ｜ 姓名（角色） ｜ 退出登录） */
+.sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border-subtle);
+}
+
+/* 退出改深灰常规文字，hover 才用主色（不再是橙色按钮感文字） */
+.logout.el-button {
+  color: #646a73;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.logout.el-button:hover {
+  color: var(--el-color-primary);
 }
 
 .shell-content {
-  padding: var(--space-5);
+  padding: 16px 20px 20px;
 }
 </style>

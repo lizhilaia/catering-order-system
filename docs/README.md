@@ -1829,6 +1829,77 @@ doc1 4.3 明确「总部看板提供跨店汇总与单店下钻」，报表的�
 - 不做交班对账单 CSV 新导出接口、不做财务级对账、不做日结跨班次汇总新报表；不改菜单结构与权限码（`docs/permissions.md` 权限矩阵不变，无新增 member/order 权限点）。
 - 不改 `PosMemberService.pay/refund` 资金逻辑与 `PosShiftService.summarize` 汇总口径，不改 `report/summary`。
 
+### 7.29 I-26 前端 UI 去模板化与视觉统一（门店 PC 四端 + 顾客 H5 轻量收敛）
+
+> 目标：去掉 AI 生成模板感（渐变、光晕、玻璃拟态、大圆角胶囊、卡片套卡片、整片橙填充、解释性废话文案），走「门店每天用的工具软件」风格（对标收银工具的高密度、平面、克制）。保留品牌暖橙 `#e8590c` 作动作强调色。**纯前端视觉与构建配置改动**：后端 `backend/`、SQL、接口、权限码、菜单、路由、既有 `data-testid` 一律不改；`sql/reset_dev.sql` 不执行（预测卡按真实窗口渲染，样本不足如实空态）；新增 0 依赖、0 外部字体/CDN。
+
+#### 7.29.1 根因修复：`el-radio-button` 全站缺样式（退化为原生小圆圈）
+
+- **根因**：`frontend-admin/vite.config.ts` 自定义 resolver（`elementPlusDeepResolver`）把 `ElRadioButton` 的组件入口映射为 `element-plus/es/components/radio/index`（EP 2.14 中 `ElRadioButton` 确实从 `radio/index.mjs` 导出），并按 `from` 推导样式目录 → `element-plus/es/components/radio/style/css`（只含 `el-radio.css`），漏掉了按钮专属样式 `element-plus/es/components/radio-button/style/css`（`theme-chalk/el-radio-button.css`）。因此全站 `el-radio-button` 只有原生 radio 输入，没有 `.el-radio-button__inner` 按钮外观（浮层/结算/KDS/报表/退款面板全部中招）。
+- **修法**：resolver 增加样式目录例外表 `EP_STYLE_DIR_OVERRIDES = { ElRadioButton: 'radio-button' }`，组件入口保持 `radio/index`（不动按需引入与 `manualChunks` 分包），`sideEffects` 改为 `element-plus/es/components/radio-button/style/css`。
+- **统一样式（`src/styles/base.css`）**：EP 选中态真实选择器为 `.el-radio-button.is-active .el-radio-button__original-radio:not(:disabled)+.el-radio-button__inner`（特异性 0,5,1），且非首项 `__inner` 默认 `border-left:0`、选中框用 `box-shadow` 画；因此：
+  - 选中配色走 EP 官方变量（`html .el-radio-button` 上设 `--el-radio-button-checked-bg-color:#fff7f2`、`--el-radio-button-checked-text-color:#e8590c`、`--el-radio-button-checked-border-color:#e8590c`），不靠裸类名硬压；
+  - `html .el-radio-button .el-radio-button__inner` 统一 `border:1px solid`（含 `border-left`）、`border-radius:3px`、`box-shadow:none`、`outline:none`、白底；`:first-child` / `:last-child` / `--large` / `--small` 的单侧圆角规则覆盖为统一 3px；
+  - 选中态与焦点态补 `box-shadow:none`；禁用态统一灰底灰字；`el-radio-group` 组内 `gap:6px`。收银结算页 `.methods` 另用 scoped 规则改为 3 列 grid（`gap:8px`、`__inner` 高 52px、四边 1px 边框、选中浅橙底 `#fff7f2` + 橙字 `#e8590c`），**同样遵守变量 + 四边边框 + 统一圆角**。
+
+#### 7.29.2 统一 token 值表（`src/styles/tokens.css`，变量名不变只改值）
+
+| 变量 | 改前 | 改后 | 用途 |
+| --- | --- | --- | --- |
+| `--radius-sm` | 6px | 3px | 小标签 / 小按钮 / radio-button |
+| `--radius-md` | 10px | 4px | 卡片/面板/图标块 |
+| `--radius-lg` | 14px | 4px | 卡片/弹窗 |
+| `--el-border-radius-base` / `-small` | 8px / 6px | 4px / 3px | Element Plus 控件圆角 |
+| `--shadow-xs` / `--shadow-sm` | 两层轻阴影 | `none` | 普通卡片/表格/指标卡一律无阴影，改 1px 边框 |
+| `--shadow-md` / `--shadow-lg` | 不变 | 不变 | 仅弹窗/抽屉/下拉等浮层保留 |
+| `--bg-subtle` | `#fafafa` | `#fafbfc` | 表头 / 淡底区块 |
+| `--border-subtle` | `#ebeef5` | `#e3e5e8` | 卡片/表格 1px 细边框 |
+
+`base.css` 同步：`.el-card` 与 `.el-table` 改 `box-shadow:none; border:1px solid var(--border-subtle); border-radius:4px`（去掉表格四角圆角拼接的悬浮白块）；表头 `#fafbfc`、字重 500、字号 13px、字色 `#4e5560`；表格单元格上下 padding 10px；`td.el-table__cell` 加 `font-variant-numeric: tabular-nums`；`.el-tag` 3px 圆角、12px 字号（保留语义色与 `el-tag` DOM）；按钮字重 500、圆角 4px、主按钮去阴影；`.el-dialog` 4px 圆角。
+
+#### 7.29.3 各端落点与刻意保留的兼容点
+
+- **壳层（`App.vue`）**：侧栏 208px（折叠 64px），`.brand-logo` 去实心橙方块改无底单色 Bowl（`#e8590c`），「连锁餐饮 / 智能点餐系统」文字不变；菜单项 `margin:0`、高 40px、圆角 0；选中态 `.is-active` 改深灰底 `#2b2f37` + `box-shadow: inset 3px 0 0 #e8590c`（折叠态同样完整）+ 白字，hover `#2a2f37`；顶栏 48px（`box-sizing: border-box` 含 1px 底边）、右侧「退出」改深灰常规文字 hover 主色。
+- **登录页（`LoginView.vue`）**：去全部渐变/径向光斑/点阵/光晕/`backdrop-filter`/大阴影；底色 `#f4f5f7`，平面 1px 边框面板 4px 圆角；左栏 `#1f2329` 纯色 + 单色 Bowl + 1px 细线平铺卖点（`BRAND_POINTS` 文案不变）；右栏副标改「使用总部或门店账号登录」并删 `.form-accent`；主按钮纯色 `#e8590c` 4px 圆角；演示区白底 1px 边框 + 白底 3px 小圆角 chips；≤860px 上下堆叠并收起卖点，≤520px 演示卡单列（375×812 下账号/密码输入框与登录按钮都在可视区可直接点击）。**兼容钩子原样保留**：`.login-form`（内部 input）、`.login-btn`、`data-testid="demo-accounts"`、`data-testid="demo-chip-${username}"`、`.demo-chip-role`、`.demo-chip-user`、4 个演示账号数据与点击填入逻辑。
+- **后台通用（`PageShell.vue` 及各列表页）**：标题 18px/600，不再渲染装饰 icon（`icon` prop 保留仅为兼容 10 个调用方，不渲染）；subtitle 12px `#646a73`；subtitle 只保留含口径/范围/约束的 4 页（员工账号「越级/跨店」、统计报表「按门店汇总或下钻」、评价管理「已结账订单」、会员管理「按门店隔离/充值不进交班与报表」），删除 6 页纯功能复述（管理后台、分类管理、菜品管理、订单管理、门店管理、桌台管理）；`AdminHome` 渐变横幅改纯色平面 + 左 3px 主色边；订单管理 I-25 的 `reprint-receipt-*` 与 `canReprintReceipt` 不动。
+- **统计报表（`ReportHome.vue`）**：KPI 卡平面白底 1px 边框、数值 24px/700 `tabular-nums`；`forecast-algo` 收敛为单行摘要「模型：最小二乘线性回归 · 近 14 天拟合 · 回测留 3 天」（`data-testid="forecast-algo"` 保留、高度 20px ≤40px、仍含模型名「最小二乘线性回归」供既有证据断言），完整公式说明收进旁边 ⓘ `el-tooltip`，并去掉原来「最小二乘线性回归 — 最小二乘线性回归…」的重复文案；`report-sort`/`forecast-metric` 的 `el-radio-button` 随根因修复恢复按钮外观；预测图历史实线（主色）/预测虚线（warning 色虚线）与图例保持不变；全部既有 `data-testid` 保留。
+- **收银结算（`PosSettle.vue`）**：对齐 `docs/design/i26-ref-pos-settle.html` 参考稿——左栏平面边框容器内的行式待结订单列表（行高 52px、行间 1px 细线，选中行左 3px 橙条 + `#fff7f2` 浅底），左下紧凑明细表（金额右对齐等宽），右侧 408px 平面结算面板（4px 圆角无阴影）；**应收大字区**真实放置既有 `pos-amount-pay`（放大为 34px 等宽主体）、`pos-amount-total` / `pos-amount-discount` 小字摘要（三者文本格式 `¥xx.xx` 不变）；`.methods` 3 列 grid 52px 方块按钮；结算主按钮高 52px 纯色橙双行：上行方式名（选中会员储值时含「会员储值」）、下行「收款 ¥xx」，其金额与 `pos-amount-pay` **共用同一 `payable` 数据源**（未调整优惠取服务端 `detail.payAmount`，调整折扣/赠送/抹零后用与后端 `computeDiscount` 同口径的预计应收），两处数值恒等；`pos-roundoff` 仍为 `el-switch`、`pos-discount` 仍为 `el-input-number`；全部既有 `data-testid`、计算与提交逻辑不变。
+- **后厨看板（`KdsHome.vue` / `KdsOrderCard.vue`）**：卡片 14px→6px 圆角、重阴影改 1px 细边框（保留左侧粗色条与 ≥27px 大字号高对比）；`filter-group` 随根因修复恢复按钮组并放大到 52px 高/22px 字；筛选切换逻辑不变。
+- **顾客 H5（`frontend-customer`）**：只改色值/圆角/阴影/渐变，**不改任何 DOM、class、data-testid、组件与跳转逻辑**；`App.vue` 的 `page` 选择器集中 `--h5-brand:#ff6b35`、`--h5-brand-deep:#d4380d`、`--h5-text:#1a1a1a`、`--h5-muted:#888888`、`--h5-bg:#f7f7f7`、`--h5-border:#f0f0f0`；散落 `#ff4d2d` 12 处统一为 `#ff6b35`（按压/错误深色保留 `#d4380d`）；`index.vue` 顶部渐变改纯色 `#f7f7f7`；主按钮/输入框/卡片圆角统一约 8px（`16rpx`，小标签 4px=`8rpx`），大胶囊主按钮（46/44/40/38rpx）与购物车条收敛为 16rpx；底部栏/购物车条重阴影改 1px 细边框或极轻阴影。
+- **不做全局键盘快捷键**：参考稿里的「按数字键 1–5 切支付方式 / Enter 收款」仅作视觉示意，正式实现不绑定任何全局数字键或 Enter 监听——收银台有折扣输入框、会员搜索框等文本输入场景，全局按键会误触发切换支付方式甚至结算；同时不在 UI 上写不存在的快捷键提示。
+
+#### 7.29.4 验证与证据
+
+- 前端全检（`docs/evidence/i21-frontend-check.txt`，I-26 后刷新）：admin `type-check` EXIT=0、vitest 5 文件 22 用例通过、`build` EXIT=0；customer `type-check` / `build:h5` / `build:mp-weixin` 全 EXIT=0；产物核验：`dist` 无 `fonts.googleapis` 等外部字体/CDN 引用，打包 CSS 含 `.el-radio-button__inner`（element-plus 分包）与 `--el-radio-button-checked-bg-color`（index CSS）。
+- dev 实测 `node docs/evidence/scripts/i26-ui-check.mjs` → `docs/evidence/i26-ui.txt` **82/82 通过**，截图 8 张在 `docs/evidence/shots-i26/`：`login-1366.png`、`admin-orders.png`、`members-admin.png`、`report-forecast.png`、`pos-settle-member.png`、`kds-filter.png`、`h5-index.png`、`h5-menu.png`。A 组为 `getComputedStyle` 硬断言（无渐变/#1f2329 品牌栏/375 可点击；侧栏选中非实橙 + inset 3px 橙条 + 208px/48px；表格/卡片无阴影 4px；`forecast-algo` 单行 20px 且无重复文案、指标切换；`.methods` grid + 四边 1px 边框 52px 浅橙选中 + 原生 input opacity 0；主按钮双行含「会员储值」「收款」且与 `pos-amount-pay` 同值；KDS 卡片 6px + 筛选切换）；B/C 组 1366×768 与 390×844 截图且 `scrollWidth ≤ innerWidth`、控制台 0 error、`__appErrors()` 为空；D 组 16 表快照一致、残留 `0/0/0/0/0/0/0/0`、库存 37、Redis stock 键删除、桌台锁空、当日共享序号键保留。
+- 后端零改动：`git status --porcelain -- backend` 为空，`docs/evidence/i21-backend-test.txt` 保持原文件（282/282，2027-01-02 21:00:46）未重跑、未覆盖。
+- 说明：本轮为纯视觉统一，无业务行为变化，不新增 mermaid 流程图；界面素材增量为 `shots-i26/` 8 张高清截图，可与 `shots-login/login-1440.png`、`shots-i24/pos-member-pay.png`、`shots-i23/i23-01-forecast-net.png` 构成改版前/后对照。
+
+### 7.30 I-27 收银结算页二次优化（对齐参考稿 `docs/design/i26-ref-pos-settle.png` 细节）
+
+> 背景：I-26 已按参考稿完成平面化与信息层级重排，但对照参考稿仍有差距（左栏缺表头/页签/圆点状态、明细缺单价列与底部汇总、会员区缺扣款预览与更换/清除、面板缺优惠合计/本次收款行与单号尾号、标题区缺快捷入口）。本轮为**纯前端视觉与布局的二次优化**：零后端、零 SQL、零新依赖、不动菜单权限，全部既有 `data-testid`、按钮文本与金额口径保留。
+
+#### 7.30.1 改动点（`PosSettle.vue` / `App.vue`）
+
+- **左栏 · 待结订单**：新增浅灰表头行（`订单号 / 摘要 / 状态 / 应收`，背景 `#fafbfc`、总高 34px）；工具条改「待结账 N」页签（2px 橙下划线）+ 右侧搜索框；`pos-settle-hint` 文案收敛为一行小字「选中订单即可结算；未全部出餐会提示」；状态由 `el-tag` 胶囊改为「圆点 + 文字」（已出餐绿 `#2f9e44`、制作中/待接单琥珀；行内文本仍含状态名）；行高 52px、选中行浅橙底 `#fff7f2` + 左 3px 橙竖条保持不变。
+- **左下 · 点菜单明细**：头部改「{桌台} 点菜单 · 下单 yyyy-MM-dd HH:mm:ss」+ 订单号小字 + 状态；明细改五列表格 `菜品 / 规格 / 单价 / 数量 / 小计`（数据取 `dishName / skuName / price / quantity / amount`，金额右对齐 `tabular-nums`）；赠送勾选保留在菜品列（`pos-gift-{id}`，收银员仍不渲染）；底部新增汇总条「共 N 项 · 数量 M 份 · 无退菜/已退 K 项 ｜ 明细合计 ¥xx」。
+- **右栏 · 结算面板**：头部加「· 单号尾号 xxxx」；折扣/抹零仍为 `el-input-number` / `el-switch`，标签收敛为「整单折扣（上限 X%）」「抹零（抹到元）」；折扣下方新增「优惠合计」「本次收款」两行（未调优惠取服务端 `discountAmount`，本地调整后按 `明细合计 - payable`）；主按钮保持双行 52px 且与 `pos-amount-pay` 同源；按钮下方加静态小字「收款后自动打印小票」（真实 `auto=1` 行为）；支付方式说明并入标签行右侧（`.field-hint`）。
+- **会员区**：未选会员=搜索框 + 搜索按钮 + 候选 + `pos-member-hint`；选中后收起搜索，显示浅灰卡条 `会员 姓名·手机号` / `卡内余额 ¥xxx` + 虚线分隔行 `本次扣款 ¥payable` / `扣后余额 ¥(余额-应收)`，右上角「更换 / 清除」（`更换` 重新展开搜索且保留已选卡条，`清除` 回到未选态）；`pos-member-selected` 仍含完整手机号（旧脚本断言依赖）。
+- **标题区与壳层**：标题「收银台」+ 桌台状态纯标签（保留返回桌台）；右侧新增快捷入口「退款与取消 / 交班对账 / 小票补打」（复用 `/pos/refund`、`/pos/shift`、`/admin/orders`）；顶栏右侧改「门店 ｜ 姓名（角色） ｜ 退出登录」（`.sep` 细分隔线），侧栏 208px / 顶栏 48px 等 I-26 尺寸不变。
+- **刻意不照搬参考稿的部分**：参考稿的「点击或按数字键 1–5」「快捷键 Enter」不实现（不绑定全局快捷键，也不写不存在的提示）；分段「不抹零 / 抹到元」不替换 `el-switch`；订单摘要列数据只有 `itemCount`，行内显示「N 项」；支付方式按钮内不显示数字角标。
+
+#### 7.30.2 调试中发现并修复的两处实现问题
+
+- **`.right` 类名碰撞**：模板里用于数字右对齐的 `class="right"` 与结算面板 `.right`（`flex:0 0 408px; padding; border`）同名，导致应收/单价/数量/小计等列被撑成 408px 面板并丢字。修复：对齐类改名 `num-col`。
+- **flex 压缩主按钮**：右栏内容变高后，`.right` 为 `flex-direction: column` 且 `overflow-y:auto`，52px 主按钮被 `flex-shrink` 压到 36px。修复：`.right > * { flex-shrink: 0; }`，并收紧面板间距、支付方式提示并入标签行、`.body` 高度调为 `calc(100vh - 138px)`，1366×768 免滚动整屏呈现。
+
+#### 7.30.3 验证与证据
+
+- 前端全检 `docs/evidence/i21-frontend-check.txt` 六项全 `EXIT=0`（admin type-check / vitest 5 文件 22 用例 / build；customer type-check / build:h5 / build:mp-weixin），`dist` 外部字体/CDN 引用 0、打包 CSS 含 `.el-radio-button__inner`。
+- 新证据脚本 `docs/evidence/scripts/i27-ui-check.mjs` → `docs/evidence/i27-ui.txt` **51/51 通过**，截图 `docs/evidence/shots-i27/` 3 张：`pos-settle-initial.png`、`pos-settle-change.png`、`pos-settle-optimized.png`。
+- 回归 `i26-ui-check.mjs` 82/82 通过（`i26-ui.txt` / `shots-i26/` 已按二次优化后的界面刷新）；后端零改动（`git status --porcelain -- backend` 为空，`i21-backend-test.txt` 未重跑未覆盖）。
+- 截图对照：`shots-i24/pos-member-pay.png`（I-24 原版）→ `shots-i26/pos-settle-member.png`（I-26 首轮平面化）→ `shots-i27/pos-settle-optimized.png`（I-27 对齐参考稿细节）。
+
 ## 8. 常见问题
 
 | 现象 | 处理 |

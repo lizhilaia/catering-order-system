@@ -1,0 +1,68 @@
+============ I-27 收银结算页二次优化实测 时间=2027-01-02T15:28:24.311Z ============
+PASS  后端健康检查 up — code=0 status=up
+PASS  管理端 dev server 可访问 — status=200
+PASS  动态查询门店 S001 — S001.id=1 一号店（演示店）
+测试前快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  临时会员开卡成功（199 测试号段） — id=28 phone=19903704311
+PASS  临时会员模拟充值 300.00 成功（供会员卡条对比扣后余额） — balance=300
+PASS  动态选中 1 张空闲桌（status=0，避开演示重点桌；不清空既有桌台状态） — A03(id=4)
+PASS  桌台列表实时二维码换取访客令牌成功 — status=200
+PASS  从顾客端菜单选中 2 个可售且库存≥4 的规格（明细两行） — 扬州炒饭/小份 sku=8 stock=37 | 扬州炒饭/大份 sku=7 stock=30
+PASS  动态空闲桌：顾客扫码下单（2 行）→ KDS 接单/出餐（订单 2 READY，不结算，结束后自清） — orderNo=S001202701020025 orderId=59 total=51 pay=51 table=A03
+
+--- A1. 壳层顶栏（门店 ｜ 姓名（角色） ｜ 退出登录） ---
+PASS  顶栏右侧：门店 ｜ 姓名（角色） ｜ 退出登录，含分隔线且侧栏仍 208px — text="一号店（演示店） 张 张店长（店长） 退出登录" logout="退出登录" seps=2 aside=208px
+
+--- A2/B. 收银结算页：左栏列表 / 明细表 / 右栏面板（初始态） ---
+PASS  左栏表头行：含 订单号/状态/应收，浅灰底 #fafbfc、高 34px — text="订单号 摘要 状态 应收" bg=rgb(250, 251, 252) height=34px
+PASS  工具条「待结账 N」页签：含订单数且 2px 橙色下划线 — tab="待结账 1" border=2px solid rgb(232, 89, 12)
+PASS  订单状态为圆点 + 文字（绿点 rgb(47,158,68)、文字绿、已出餐），非胶囊标签 — status="已出餐" dot=rgb(47, 158, 68) radius=50% color=rgb(43, 138, 62)
+PASS  订单行高 52px；选中行浅橙底 #fff7f2 + 左 3px 橙竖条（inset box-shadow） — height=52px bg=rgb(255, 247, 242) shadow=rgb(232, 89, 12) 3px 0px 0px 0px inset
+PASS  提示文案收敛为一行短句（保留 pos-settle-hint） — hint="选中订单即可结算；未全部出餐会提示" (17 字)
+PASS  标题区：返回桌台 + 标题 + 桌台纯标签 — back="返回桌台" tag="A03 · 已下单 · 应收 ¥51.00"
+PASS  顶部快捷入口：退款与取消 / 交班对账 / 小票补打 指向 /pos/refund、/pos/shift、/admin/orders — [{"text":"退款与取消","href":"/pos/refund"},{"text":"交班对账","href":"/pos/shift"},{"text":"小票补打","href":"/admin/orders"}]
+PASS  明细头部：{桌台} 点菜单 + 下单时间（yyyy-MM-dd HH:mm:ss）+ 订单号 + 状态 — "A03 点菜单 下单 2027-01-02 23:28:25 S001202701020025 已出餐"
+PASS  明细五列表头：菜品 / 规格 / 单价 / 数量 / 小计 — "菜品 规格 单价 数量 小计"
+PASS  明细行：2 行、含规格与单价「¥」、数量 ×1 与 ×2、小计；赠送勾选保留（店长可见 pos-gift） — count=2 gift=true rows=[赠送 扬州炒饭 小份 ¥15.00 ×1 ¥15.00 || 赠送 扬州炒饭 大份 ¥18.00 ×2 ¥36.00]
+PASS  底部汇总条：共 2 项 · 数量 3 份 · 无退菜 + 明细合计（浅灰底） — "共 2 项 · 数量 3 份 · 无退菜 明细合计 ¥51.00" bg=rgb(250, 251, 252)
+PASS  会员区初始态：搜索框可见 + pos-member-hint 提示 + 未渲染会员卡条 — search=true card=false hint="会员储值：请先搜索并选择本店会员"
+PASS  既有 data-testid 全部保留（18 个关键钩子无缺失） — missing=[]
+PASS  页面不含「快捷键 / 数字键」等不存在的提示文案 — hasShortcutWord=false
+PASS  收银结算页初始态 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  收银结算页初始态控制台无 error/exception 且 window.__appErrors() 为空 — consoleErrors=0 appErrors=0
+PASS  截图 pos-settle-initial.png（初始态：表头/页签/圆点状态/明细表/汇总条/会员搜索） — 1366×768
+
+--- A3/B. 会员区：选会员 → 卡条与扣款预览 → 更换 → 清除 → 重选 ---
+PASS  选中会员后：搜索框收起，浅灰卡条显示（#fafbfc、1px 边框、3px 圆角） — searchVisible=false bg=rgb(250, 251, 252) border=1px solid radius=3px
+PASS  会员卡条第一行：会员 姓名·手机号 + 卡内余额 ¥300.00 — row1="会员I27优化会员 · 19903704311 卡内余额 ¥300.00"
+PASS  会员卡条第二行：本次扣款 = 当前应收，扣后余额 = 300 - 当前应收 — row2="本次扣款 ¥51.00 扣后余额 ¥249.00" 应收=51.00 扣后=249.00
+PASS  会员卡条提供「更换 / 清除」操作，选中后 pos-member-hint 消失 — change="更换" clear="清除" hintShown=false
+PASS  点「更换」：搜索区重新展开，已选卡条保留（可重新搜索选择） — pos-member-search 可见 + pos-member-selected 保留
+PASS  截图 pos-settle-change.png（点更换后搜索区展开 + 会员卡条并存） — 1366×768
+PASS  点「清除」：卡条消失、搜索框在、pos-member-hint 恢复提示 — 回到未选会员初始态
+
+--- A4/B. 右栏面板：单号尾号 / 优惠合计 / 本次收款 / 双行主按钮 / 兼容硬约束 ---
+PASS  结算面板头部：「结算」+ 桌台 + 单号尾号（订单号后 4 位） — "结算 A03 桌 · 单号尾号 0025"
+PASS  右下汇总两行：「优惠合计」+「本次收款」，本次收款金额 = pos-amount-pay — lines=[优惠合计 ¥0.00 | 本次收款 ¥51.00] pay="¥51.00"
+PASS  支付方式容器 .methods 为 3 列 grid（兼容硬约束） — display=grid cols="120.656px 120.672px 120.656px"
+PASS  选中「会员储值」：四边 1px 实线边框、高 ≥48px、浅橙底 + 主色文字、原生 radio 不可见 — active=会员储值 border=1px/1px/1px/1px h=52 bg=rgb(255, 247, 242) color=rgb(232, 89, 12) opacity=0
+PASS  主按钮双行（会员储值 / 收款 ¥xx）、高 52px，金额与 pos-amount-pay 完全一致 — button="会员储值
+收款 ¥51.00" height=52px pay="¥51.00"
+PASS  结算面板：宽 400–420px、4px 圆角、box-shadow none；应收大字 34px 等宽 tabular-nums — width=408px radius=4px shadow=none big=34px
+PASS  抹零仍为 el-switch、折扣仍为 el-input-number（未替换组件类型） — roundoff=el-switch discount=el-input-number
+PASS  主按钮下方静态小字「收款后自动打印小票」（真实 auto=1 行为，不含快捷键提示） — "收款后自动打印小票"
+PASS  收银结算页最终态 1366×768 无横向滚动 — scrollWidth=1366 innerWidth=1366
+PASS  收银结算页最终态 window.__appErrors() 为空且控制台无 error/exception — appErrors=0 consoleErrors=0
+PASS  截图 pos-settle-optimized.png（二次优化完成态：表头/页签/点状态/明细表/汇总条/会员卡条/双行按钮） — 1366×768
+
+--- D. 清理与残留核对 ---
+清理后快照: store=2 sys_user=6 dining_table=10 dish_category=11 dish=32 dish_sku=35 biz_order=24 order_item=83 payment_record=20 order_review=12 refund_record=2 refund_item=4 shift_record=4 operation_log=5 member=0 member_transaction=0
+PASS  清理后演示数据行数快照与测试前一致（16 张表） — 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0 -> 2/6/10/11/32/35/24/83/20/12/2/4/4/5/0/0
+PASS  清理后既有桌台状态快照与测试前一致 — before=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2 after=1:2,2:0,3:0,4:0,5:2,6:0,7:0,8:0,9:0,10:2
+PASS  清理后临时会员/流水/订单/明细/支付/退款/日志残留均为 0 — order/item/payment/refund/member/member_tx/log = 0/0/0/0/0/0/0
+PASS  清理后 2 个规格库存恢复原值，Redis stock 键已删除 — sku8=37/37 sku7=30/30
+PASS  桌台锁 catering:lock:table:* 无残留 — scan 结果为空
+PASS  当日共享序号键保留未删除 — key=catering:order:no:S001:20270102 exists=1 value=25 (测试前=24)
+
+截图文件（3 个）: pos-settle-initial.png, pos-settle-change.png, pos-settle-optimized.png
+=============== 汇总：51 通过 / 0 失败（断言 51 条）===============
